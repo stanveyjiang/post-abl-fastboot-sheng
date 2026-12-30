@@ -1321,6 +1321,8 @@ ReconstructRamoopsBuffer (IN CONST RAMOOPS_PERSISTENT_BUFFER *Buf,
   }
 }
 
+#endif
+
 EFI_PHYSICAL_ADDRESS
 GetLiveMuRingLogAddress (VOID)
 {
@@ -1344,6 +1346,7 @@ SealLiveMuRingLogAt (IN EFI_PHYSICAL_ADDRESS LiveRingAddr)
   }
 }
 
+#if FixedPcdGetBool(PcdPablLogFsWrites)
 EFI_STATUS
 FlushMuRingLogToLogFs (IN CONST CHAR8 *StageTag OPTIONAL)
 {

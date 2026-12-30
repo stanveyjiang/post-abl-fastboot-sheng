@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/sheng-preflight.yml'
       - 'src_overlay/Platforms/KailuaPkg/**'
+      - 'src_overlay/Platforms/QcomModulePkg/Library/BootLib/LinuxLoaderLib.c'
       - 'scripts/build_device.sh'
       - 'config/devices/sm8550/xiaomi-sheng.json'
   workflow_dispatch:
