@@ -139,6 +139,24 @@
   - 平台差异：
     - 项目首台非 NO_AVB 机型的参考实现；无 `DATAEXT`、`init_boot`、`pvmfw`、`system_dlkm` 分区。
 
+## sheng
+
+Xiaomi Pad 6S Pro 12.4（`24018RPACC`，12 GB / 256 GB）的 `sm8550/xiaomi-sheng` 档案当前仅支持原厂镜像提取和静态检查。`extraction_only` 将其排除在普通构建列表和批量构建之外。尚未验证 Post-ABL 外设二次初始化、显示、供电和 USB 行为，未启用 NO_AVB 或自动更新。请勿用于刷机。
+
+以 `OS4.0.4.0.XNXCNXM` 的解包目录为输入，目录中需包含 `uefi.img` 和 `vendor_boot.img`。在仓库根目录运行以下命令。
+
+```powershell
+python scripts/extract_dxe.py --device sm8550/xiaomi-sheng --firmware <解包目录>
+python scripts/verify_rebuilt_images.py --device-spec sm8550/xiaomi-sheng --extracted-only
+```
+
+- 完整 `uefi.img` 的 SHA-256 为 `250034aae121b30c2f3e1150158181bf1902af71098205a389981cd07c32c4b2`。提取器先剔除 ELF 段尾的全零填充，档案中的 `uefi_elf_sha256` 对应剔除后的文件。
+- 原厂 Boot 和 Vendor Boot 均为 v4，页大小为 4096 字节。实机 `ro.boot.dtb_idx=6` 对应 `vendor_boot.img` 中从零编号的第七份 DTB（`Qualcomm Technologies, Inc. KalamaP v2 SoC`）。应用覆盖后，实机显示的型号为 `Qualcomm Technologies, Inc. 8550 sheng`。
+- 两份 N81A 面板 XML 均为 3048×2032。提取缓存包含 64 个未改动的原厂驱动和 54 个资源文件（含外层 `uefiplat.cfg`）。覆盖层使用开源 FontDxe 和仓库现有的 Pakala SEC 协议查找库，平台构建脚本、ACPI 和 FDT 引用沿用锁定的 Kailua 上游。
+- 实机 `adspslpi` 的范围为 `[0x9EA00000, 0xA3080000)`，与原厂 Demura 前 6 MiB 重合。覆盖层将交集单独列为不可缓存的保留内存，余下 Demura 保持原属性。该处理仍需运行时验证。
+
+`EXTRACTION CHECKS PASSED` 仅表示本地提取缓存与档案、覆盖层静态检查通过。此阶段没有验证成品镜像。
+
 ## 硬件与固件基线对比
 
 | 项目 | Xiaomi 15 Pro（`haotian` / `O2`） | Xiaomi 15（`dada` / `O3`） |

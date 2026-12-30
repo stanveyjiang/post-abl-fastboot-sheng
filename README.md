@@ -23,6 +23,7 @@
 | `sm8750/xiaomi-annibale` | Redmi K90（annibale / P11） | SM8750 | ✅ |
 | `sm8750/xiaomi-piano` | Xiaomi Pad 8 Pro（piano / 25091RP04C） | SM8750 | ✅ |
 | `sm8735/xiaomi-onyx` | Redmi Turbo 4 Pro（onyx / 25053RT47C） | SM8735 | ✅ |
+| `sm8550/xiaomi-sheng` | Xiaomi Pad 6S Pro 12.4（sheng / 24018RPACC） | SM8550 | [仅支持原厂固件提取，尚不可刷入](docs/adaptation/xiaomi.md#sheng) |
 | `sm8475/xiaomi-mayfly` | Xiaomi 12S（mayfly / L3S，非 NO_AVB / AVB2 透传参考实现） | SM8475 | ✅ |
 
 ✅：完整支持；⌛️：验证中；❌：不支持

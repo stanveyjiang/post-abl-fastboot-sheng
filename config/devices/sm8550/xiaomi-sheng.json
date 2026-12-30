@@ -1,0 +1,141 @@
+{
+  "soc": "sm8550",
+  "extraction_only": true,
+  "silicon": "Sm8550",
+  "device": "xiaomi-sheng",
+  "product_tag": "SHENG",
+  "aliases": [
+    "sheng",
+    "24018RPACC",
+    "Xiaomi Pad 6S Pro 12.4",
+    "xiaomi-sheng"
+  ],
+  "package": "KailuaPkg",
+  "platform_build_script": "Platforms/KailuaPkg/PlatformBuildNoSb.py",
+  "fd_filename": "SM8550_EFI.fd",
+  "silicon_seed_from": "git_checkout",
+  "extra_submodules": [
+    "Platforms/SurfaceDuoACPI"
+  ],
+  "bootshim": {
+    "mode": "default",
+    "uefi_base": "0xC7CC0000",
+    "uefi_size": "0x00400000",
+    "custom_src": null
+  },
+  "bootimg": {
+    "header_version": 4,
+    "pagesize": 4096,
+    "os_version": "13.0.0",
+    "os_patch_level": "2023-04-01",
+    "payload_mode": "postbuild_bootpayload",
+    "append_dtb": null,
+    "output_image_name": "uefi_sheng_nosb_v4.img",
+    "intermediate_fd_name": "SM8550_EFI_SHENG_NOSB.fd",
+    "intermediate_dtb": {
+      "src": "Platforms/KailuaPkg/Device/xiaomi-sheng/DeviceTreeBlob/Android/android-sheng.dtb",
+      "dst": "sheng_sm8550.dtb"
+    }
+  },
+  "oem_profile": {
+    "library": "xiaomi",
+    "has_oemowninfo": false,
+    "has_rpmb_region": false,
+    "has_boardid_dxe": false,
+    "has_bl_unlock_sn": false,
+    "wifi_only_no_imei": true,
+    "has_xiaomi_miproduct_noavb_patch": false,
+    "fastboot_hotkey": "vol_up_down",
+    "boot_hw_wdog_guard": false,
+    "supports_no_avb": false,
+    "has_dataext": false
+  },
+  "firmware_extract": {
+    "baseline_version": "OS4.0.4.0.XNXCNXM",
+    "seed_asset": "sm8550-xiaomi-sheng.tar.xz",
+    "uefi_elf_sha256": "2e4cca8a01f4f6c2c79dfb155f209041cad4186155c530640cb9b8d5e26cbd5b",
+    "vendor_boot_sha256": "092dde382ae5db043461abb5c52dc5ec12fe724bfd1c6000ad0c1fc153c824ab",
+    "android_dtb_model": "Qualcomm Technologies, Inc. KalamaP v2 SoC",
+    "android_dtb_sha256": "3bc4b68e41d3f2cef74110f1223bfe0a1b77adcf8893be25cca9a003d90a004a",
+    "expected_raw_files_count": 54,
+    "dxe_guids": {
+      "ProjectInfoDxe": "0a8d6360-7ef3-11ea-b20f-b3a524584400"
+    },
+    "patched_dxe_sha256": {}
+  },
+  "verify": {
+    "expected_resolution": [
+      3048,
+      2032
+    ],
+    "smbios_tokens": [
+      "Xiaomi",
+      "Xiaomi Pad 6S Pro 12.4",
+      "sheng"
+    ],
+    "abl_product": "sheng",
+    "banner_model": "Xiaomi Pad 6S Pro 12.4",
+    "local_extracted_dir": null,
+    "omitted_dxe_guids": [
+      "7942a7eb-b7d5-4e2e-b908-831e4de55b58",
+      "4138022f-06c7-4f79-9c94-7e33b511a4e7",
+      "1c04f529-0612-4319-9315-b2e75c16810a",
+      "3cf7f36e-5a97-496a-bb4b-d4f9937fa311",
+      "ed15ffd5-bc96-4107-9118-95366600188e"
+    ],
+    "required_dxe_guids": {
+      "ProjectInfoDxe": "0a8d6360-7ef3-11ea-b20f-b3a524584400",
+      "FontDxe": "4f8b9c12-7a3e-4d56-9b21-6c4e8a10f3d5",
+      "PmicDxe": "5776232e-082d-4b75-9a0e-fe1d13f7a5d9",
+      "QcomWDogDxe": "040e1e61-0afb-411b-9ec9-00f3fc59cc13",
+      "QcomChargerDxeLA": "4bce7f36-428e-4393-99e3-7e0844404dba",
+      "ChargerExDxe": "2e3042f3-2bb9-463f-8866-56d75b7c4ab0",
+      "ScmDxeCompat": "d8f91ddc-87c8-42a2-963e-8dd24a9f1fb5",
+      "ShmBridgeDxeLA": "41ebb6a6-2c19-4c02-841d-848ce004a282",
+      "VerifiedBootDxe": "fd975fb5-92c3-40b3-b05c-9c434326ab64",
+      "FvUtilsDxe": "e2534a24-1d9a-4a54-aaec-be8836d0f45d"
+    },
+    "required_raw_files": [
+      "Panel_N81A_36_02_0a_duldsi_dsc_vid.xml",
+      "Panel_N81A_36_02_0a_p0_duldsi_dsc_vid.xml",
+      "QcomChargerCfg.cfg",
+      "SecParti.cfg"
+    ],
+    "apriori_order": [
+      ["ProjectInfoDxe", "0a8d6360-7ef3-11ea-b20f-b3a524584400"],
+      ["I2CDxe", "04de8591-d2b3-4077-bbbe-b12070094eb6"],
+      ["SPMIDxe", "2a7b4bef-80cd-49e1-b473-374ba4d673fc"],
+      ["PmicDxe", "5776232e-082d-4b75-9a0e-fe1d13f7a5d9"],
+      ["HiiDatabaseDxe", "348c4d62-bfbd-4882-9ece-c80bb1c4783b"],
+      ["FontDxe", "4f8b9c12-7a3e-4d56-9b21-6c4e8a10f3d5"],
+      ["UsbPwrCtrlDxe", "11faed4c-b21f-4d88-8e48-c4c28a1e50df"],
+      ["QcomChargerDxeLA", "4bce7f36-428e-4393-99e3-7e0844404dba"],
+      ["ChargerExDxe", "2e3042f3-2bb9-463f-8866-56d75b7c4ab0"],
+      ["UsbfnDwc3Dxe", "94f8a6a7-dc34-4101-88c1-99179cceae83"]
+    ],
+    "dxe_binary_patches": {},
+    "memory_map_checks": [
+      {"name": "UEFI Log", "addr": "0x81CE4000", "length": "0x00010000"},
+      {"name": "RSRV1", "addr": "0x86E00000", "length": "0x02A00000"},
+      {"name": "ADSP Demura", "addr": "0xA2A80000", "length": "0x00600000"},
+      {"name": "Display Demura", "addr": "0xA3080000", "length": "0x02500000"},
+      {"name": "FD Reserved I", "addr": "0xA7000000", "length": "0x00400000"},
+      {"name": "UEFI Stack", "addr": "0xA760D000", "length": "0x00040000"},
+      {"name": "Display Reserved", "addr": "0xB8000000", "length": "0x02B00000"},
+      {"name": "DXE Heap", "addr": "0xBAB00000", "length": "0x0D1C0000"},
+      {"name": "UEFI FD", "addr": "0xC7CC0000", "length": "0x00400000"},
+      {"name": "TZApps Reserved", "addr": "0xD8800000", "length": "0x07400000"},
+      {"name": "HWFence Shmem", "addr": "0xE6440000", "length": "0x002DD000"},
+      {"name": "IMEM Cookie Base", "addr": "0x146AA000", "length": "0x00016000"}
+    ],
+    "sec_finder_token": "PakalaSecFinder",
+    "dload_cookie_addr": "0x01FD9000",
+    "check_bds_linuxloader_only": true,
+    "check_sec_finder_unit": false,
+    "check_gpt4_templates": false
+  },
+  "release": {
+    "include_gpt_tool": false,
+    "generate_update_json": false
+  }
+}

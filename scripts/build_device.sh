@@ -62,7 +62,8 @@ if [ -z "${DEVICE_SPEC}" ]; then
     DEVICE_SPEC="${BUILD_SOC:-sm8750}/${TARGET_DEVICE:-lenovo-tb522}"
 fi
 
-eval "$(python3 "${SCRIPT_DIR}/device_config.py" --device "${DEVICE_SPEC}" --shell-env)"
+DEVICE_ENV="$(python3 "${SCRIPT_DIR}/device_config.py" --device "${DEVICE_SPEC}" --shell-env)"
+eval "${DEVICE_ENV}"
 
 BUILD_SOC="${CFG_SOC}"
 TARGET_DEVICE="${CFG_DEVICE}"

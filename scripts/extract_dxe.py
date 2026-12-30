@@ -1419,7 +1419,7 @@ def extract_device_bundle(
 
 def list_extractable_devices() -> list[str]:
     out: list[str] = []
-    for spec in device_config.list_device_specs():
+    for spec in device_config.list_device_specs(include_extraction_only=True):
         cfg = device_config.load_device_spec(spec)
         if cfg.get("firmware_extract"):
             out.append(spec)

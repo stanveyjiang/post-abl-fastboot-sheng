@@ -2037,6 +2037,46 @@ def verify_declarative_extract_profile(cfg: dict, product_out: Path) -> dict:
     }
 
 
+def verify_extracted_device(cfg: dict, out_root: Path, variant: str) -> dict:
+    """Check cached stock inputs and the overlay without claiming a boot image passed."""
+    product = out_root / "target" / "product" / cfg["soc"] / cfg["device"] / variant
+    report = verify_declarative_extract_profile(cfg, product)
+    cache = ROOT / "extracted" / cfg["soc"] / cfg["device"]
+    manifest = extract_dxe.load_device_overlay_manifest(cfg, extract_dxe.load_qcom_guid_catalog())
+    assert extract_dxe.is_cache_valid(cache, cfg, manifest), f"Missing or stale DXE cache: {cache}"
+    for _, _, rel_inf in manifest["dxe_specs"]:
+        inf = cache / "Binaries" / rel_inf
+        assert inf.is_file() and inf.with_suffix(".efi").is_file(), f"Incomplete driver: {inf}"
+    for _, _, raw, _ in manifest["freeform_specs"]:
+        assert (cache / "Binaries" / "RawFiles" / raw).is_file(), f"Missing RawFile: {raw}"
+    dtb = extract_dxe.resolve_intermediate_dtb_relpath(cfg)
+    if dtb:
+        ext = cfg["firmware_extract"]
+        extract_dxe.validate_single_dtb(
+            (cache / dtb).read_bytes(), target_model=ext.get("android_dtb_model"),
+            expected_dtb_sha256=ext["android_dtb_sha256"], baseline_version=ext["baseline_version"],
+            source_label=dtb,
+        )
+        report["cached_dtb_verified"] = True
+
+    dev = ROOT / "src_overlay" / "Platforms" / cfg["package"] / "Device" / cfg["device"]
+    if cfg.get("extraction_only"):
+        source = (dev / "Library/PlatformMemoryMapLib/PlatformMemoryMapLib.c").read_text(encoding="utf-8")
+        regions = sorted(
+            (int(addr, 16), int(size, 16), name)
+            for name, addr, size in re.findall(
+                r'^\s*\{\s*"([^"]+)",\s*(0x[\da-fA-F]+),\s*(0x[\da-fA-F]+),', source, re.M
+            )
+        )
+        for (start, size, name), (next_start, _, next_name) in zip(regions, regions[1:]):
+            assert start + size <= next_start, f"Overlapping regions: {name} and {next_name}"
+        for region in cfg["verify"]["memory_map_checks"]:
+            key = (int(region["addr"], 0), int(region["length"], 0), region["name"])
+            assert key in regions, f"Missing or mismatched memory region: {region}"
+        report["overlay_memory_regions"] = len(regions)
+    return report
+
+
 def verify_single_device(cfg: dict, out_root: Path, variant: str) -> dict:
     soc = cfg["soc"]
     device = cfg["device"]
@@ -2094,7 +2134,10 @@ def main() -> None:
     parser.add_argument("--variant", default="nosb_debug", help="Target build variant directory")
     parser.add_argument("--output-root", default=str(OUT), help="Root output directory")
     parser.add_argument("--all-built", action="store_true", help="Verify every configured device with a built image")
+    parser.add_argument("--extracted-only", action="store_true", help="Check the extraction cache without a boot image")
     args = parser.parse_args()
+    if args.extracted_only and args.all_built:
+        parser.error("--extracted-only cannot be combined with --all-built")
 
     out_root = Path(args.output_root)
 
@@ -2124,6 +2167,10 @@ def main() -> None:
     else:
         cfg = device_config.load_device_config(args.soc, args.device)
 
+    if args.extracted_only:
+        print(json.dumps(verify_extracted_device(cfg, out_root, args.variant), indent=2))
+        print("EXTRACTION CHECKS PASSED. No boot image verified.")
+        return
     report = verify_single_device(cfg, out_root, args.variant)
 
     print(json.dumps(report, indent=2))

@@ -69,6 +69,12 @@
     "XhciPciEmulationDxe": "beb12bee-f6e1-11e1-9fb8-6c626de4aeb1"
   },
   "by_package": {
+    "KailuaPkg": {
+      "FvUtilsDxe": "e2534a24-1d9a-4a54-aaec-be8836d0f45d",
+      "ScmDxeCompat": "d8f91ddc-87c8-42a2-963e-8dd24a9f1fb5",
+      "ShmBridgeDxeLA": "41ebb6a6-2c19-4c02-841d-848ce004a282",
+      "VerifiedBootDxe": "fd975fb5-92c3-40b3-b05c-9c434326ab64"
+    },
     "PakalaPkg": {
       "FvUtilsDxe": "16ae0290-fd71-4e89-8fe1-39a838cb538d",
       "ShmBridgeDxeLA": "41ebb6a6-2c19-4c02-841d-848ce004a282",

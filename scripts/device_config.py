@@ -41,7 +41,7 @@ def parse_int(val: int | str) -> int:
     raise ValueError(f"Expected int or numeric string, got {val!r}")
 
 
-def list_device_specs() -> list[str]:
+def list_device_specs(*, include_extraction_only: bool = False) -> list[str]:
     if not DEVICES_DIR.is_dir():
         return []
     specs: list[str] = []
@@ -49,6 +49,8 @@ def list_device_specs() -> list[str]:
         if not soc_dir.is_dir():
             continue
         for cfg_path in sorted(soc_dir.glob("*.json"), key=lambda p: p.name):
+            if not include_extraction_only and json.loads(cfg_path.read_text(encoding="utf-8")).get("extraction_only"):
+                continue
             specs.append(f"{soc_dir.name}/{cfg_path.stem}")
     return specs
 
@@ -172,6 +174,8 @@ def main(argv: list[str] | None = None) -> int:
 
     cfg = load_device_spec(args.device)
     if args.shell_env:
+        if cfg.get("extraction_only"):
+            parser.error(f"{args.device} is marked extraction_only and cannot be built")
         print(emit_shell_env(cfg))
     else:
         print(json.dumps(cfg, indent=2))
