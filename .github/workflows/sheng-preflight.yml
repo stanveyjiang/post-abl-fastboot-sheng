@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       build_fd:
-        description: Clean EDK2 build and check sheng FD size
+        description: Clean EDK2 build and verify temporary Boot v4 image
         type: boolean
         default: false
 
@@ -97,7 +97,7 @@ jobs:
       - name: Prepare pinned upstream sources
         if: env.BUILD_FD == 'true'
         run: bash scripts/setup_wsl_env.sh
-      - name: Clean build and check Kailua FD
+      - name: Clean build and verify Kailua FD and Boot v4
         if: env.BUILD_FD == 'true'
         run: |
           set -euo pipefail

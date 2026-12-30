@@ -141,7 +141,7 @@
 
 ## sheng
 
-Xiaomi Pad 6S Pro 12.4（`24018RPACC`，12 GB / 256 GB）的 `sm8550/xiaomi-sheng` 档案当前仅支持原厂镜像提取和静态检查。`extraction_only` 将其排除在普通构建列表和批量构建之外。尚未验证 Post-ABL 外设二次初始化、显示、供电和 USB 行为，未启用 NO_AVB 或自动更新。请勿用于刷机。
+Xiaomi Pad 6S Pro 12.4（`24018RPACC`，12 GB / 256 GB）的 `sm8550/xiaomi-sheng` 档案支持原厂镜像提取、静态检查和独立的 FD 试编译。`extraction_only` 将其排除在普通构建列表和批量构建之外。尚未验证 Post-ABL 外设二次初始化、显示、供电和 USB 行为，未启用 NO_AVB 或自动更新。请勿用于刷机。
 
 以 `OS4.0.4.0.XNXCNXM` 的解包目录为输入，目录中需包含 `uefi.img` 和 `vendor_boot.img`。在仓库根目录运行以下命令。
 
@@ -161,11 +161,13 @@ python scripts/verify_rebuilt_images.py --device-spec sm8550/xiaomi-sheng --extr
 
 ### GitHub Actions 预检
 
-推送到 `main` 且变更 sheng 的 Library 目录或预检工作流时，`compile-maps` 使用锁定上游头文件，将内存表和配置表编译成 AArch64 目标文件，不需要私有种子。这不包含 EDK2 链接或镜像打包。手动运行时还会执行以下种子检查。
+推送到 `main` 且变更 KailuaPkg、sheng 设备配置、`scripts/build_device.sh` 或预检工作流时，`compile-maps` 使用锁定上游头文件，将内存表和配置表编译成 AArch64 目标文件。
 
 在上面的提取命令末尾加 `--export-seed output/seeds/sm8550-xiaomi-sheng.tar.xz`，将生成的未加密归档仅放在私有种子仓库的 Release 中。工作流固定校验该归档的 SHA-256，重新打包或更换基线后需核对并更新摘要。
 
-默认仓库为 `<owner>/post-abl-fastboot-seeds`，标签为 `seeds-v1`，可用变量 `FW_SEED_REPO` 和 `FW_SEED_TAG` 覆盖。在源码仓库配置仅对种子仓库具有 Contents 只读权限的 Secret `FW_SEED_GH_TOKEN`。在 Actions 中选择 `Sheng firmware preflight`，从可信分支手动运行。此任务只下载、提取和验证，不缓存固件、不编译、不发布。
+默认仓库为 `<owner>/post-abl-fastboot-seeds`，标签为 `seeds-v1`，可用变量 `FW_SEED_REPO` 和 `FW_SEED_TAG` 覆盖。在源码仓库配置仅对种子仓库具有 Contents 只读权限的 Secret `FW_SEED_GH_TOKEN`。在 Actions 中选择 `Sheng firmware preflight`，从 `main` 手动运行即可检查种子和覆盖层。
+
+勾选 `build_fd` 或在满足上述路径条件的推送末次提交说明中加入 `[sheng-edk2]`，可在种子检查后调用 `bash scripts/build_device.sh --device sm8550/xiaomi-sheng --clean --sheng-fd-check`。该模式干净编译，检查 `SM8550_EFI.fd` 与 BootShim 预留的 4 MiB 是否一致，然后打包 Boot v4 并调用 `verify_rebuilt_images.py` 检查临时产物。工作流仅保留日志，实机启动仍待验证。
 
 ## 硬件与固件基线对比
 

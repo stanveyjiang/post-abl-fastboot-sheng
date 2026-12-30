@@ -19,7 +19,7 @@ Options:
   --device <soc>/<device>  Build the device profile at config/devices/<soc>/<device>.json
                            (default: \${BUILD_SOC:-sm8750}/\${TARGET_DEVICE:-lenovo-tb522})
   --clean                  Force clean sync & rebuild (CLEAN_BUILD=1)
-  --sheng-fd-check         Clean sheng trial build ending at FD validation
+  --sheng-fd-check         Clean sheng trial build with temporary Boot v4 verification
   --incremental            Incremental rebuild preserving Build/<Pkg> when safe (CLEAN_BUILD=0)
   --list-devices           List available <soc>/<device> profiles and exit
   -h, --help               Show this help message
@@ -74,6 +74,9 @@ if [ "${#PROFILE_ARGS[@]}" -gt 0 ]; then
     CLEAN_BUILD=1
     EXPORT_PATCH=0
     python3 "${SCRIPT_DIR}/verify_rebuilt_images.py" --device-spec "${DEVICE_SPEC}" --extracted-only
+    OUT_DIR="$(mktemp -d /tmp/sheng-check.XXXXXXXX)"
+    readonly OUT_DIR
+    trap 'rm -rf -- "$OUT_DIR"' EXIT
 fi
 
 BUILD_SOC="${CFG_SOC}"
@@ -504,7 +507,6 @@ if [ "${#PROFILE_ARGS[@]}" -gt 0 ]; then
         exit 1
     fi
     sha256sum "${FD_PATH}"
-    exit 0
 fi
 cp -f "${FD_PATH}" "${INTERMEDIATES_OUT}/${CFG_INTERM_FD}"
 if [ -n "${CFG_INTERM_DTB_SRC}" ] && [ -f "${CFG_INTERM_DTB_SRC}" ]; then
@@ -545,6 +547,13 @@ else
         --os_version "${CFG_BOOTIMG_OS_VER}" \
         --os_patch_level "${CFG_BOOTIMG_OS_PATCH}" \
         --cmdline "${CFG_BOOTIMG_CMDLINE}"
+fi
+
+if [ "${#PROFILE_ARGS[@]}" -gt 0 ]; then
+    cp -f "${PACKED_IMG}" "${IMAGES_OUT}/${CFG_OUTPUT_IMG}"
+    python3 "${SCRIPT_DIR}/verify_rebuilt_images.py" --device-spec "${DEVICE_SPEC}" \
+        --output-root "${OUT_DIR}" --variant "${BUILD_VARIANT}"
+    exit 0
 fi
 
 # Clean stale legacy flat outputs in output/
