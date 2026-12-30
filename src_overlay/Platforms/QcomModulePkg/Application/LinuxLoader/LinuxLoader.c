@@ -525,26 +525,43 @@ LinuxLoaderEntry (IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *SystemTable)
     EFI_STATUS ProbeStatus;
     EFI_GRAPHICS_OUTPUT_BLT_PIXEL Pixel;
     // Distinguish probe outcomes even if the panel remains blank.
-    UINTN DelaySeconds = 3;
+    UINTN DelaySeconds = 15;
+    EFI_HANDLE *Handles = NULL;
+    UINTN Count = 0;
+    EFI_GRAPHICS_OUTPUT_BLT_PIXEL Sample;
     UINTN Width;
     UINTN Height;
     UINTN Index;
 
-    ProbeStatus = gBS->LocateProtocol (&gEfiGraphicsOutputProtocolGuid,
-                                       NULL, (VOID **)&Gop);
-    if (EFI_ERROR (ProbeStatus)) {
-      Gop = NULL;
-    } else if (Gop == NULL) {
-      ProbeStatus = EFI_NOT_FOUND;
+    ProbeStatus = gBS->LocateHandleBuffer (ByProtocol, &gEfiGraphicsOutputProtocolGuid,
+                                          NULL, &Count, &Handles);
+    if (!EFI_ERROR (ProbeStatus)) {
+      for (Index = 0; Index < Count; Index++) {
+        EFI_GRAPHICS_OUTPUT_PROTOCOL *Candidate = NULL;
+        ProbeStatus = gBS->HandleProtocol (Handles[Index], &gEfiGraphicsOutputProtocolGuid,
+                                           (VOID **)&Candidate);
+        if (EFI_ERROR (ProbeStatus) || (Candidate == NULL)) {
+          continue;
+        }
+        DelaySeconds = 2;
+        ProbeStatus = EFI_UNSUPPORTED;
+        if ((Candidate->Mode != NULL) && (Candidate->Mode->Info != NULL) &&
+            (Candidate->Blt != NULL) &&
+            (Candidate->Mode->FrameBufferBase == 0xB8000000) &&
+            (Candidate->Mode->FrameBufferSize >= 3048U * 2032U * 4U) &&
+            (Candidate->Mode->Info->HorizontalResolution == 3048) &&
+            (Candidate->Mode->Info->VerticalResolution == 2032) &&
+            (Candidate->Mode->Info->PixelsPerScanLine == 3048)) {
+          Gop = Candidate;
+          break;
+        }
+      }
+      if (Handles != NULL) {
+        gBS->FreePool (Handles);
+      }
     }
-    if ((Gop != NULL) && (Gop->Mode != NULL) &&
-        (Gop->Mode->Info != NULL) && (Gop->Blt != NULL) &&
-        (Gop->Mode->FrameBufferBase == 0xB8000000) &&
-        (Gop->Mode->FrameBufferSize >= 3048U * 2032U * 4U) &&
-        (Gop->Mode->Info->HorizontalResolution == 3048) &&
-        (Gop->Mode->Info->VerticalResolution == 2032) &&
-        (Gop->Mode->Info->PixelsPerScanLine == 3048)) {
-      DelaySeconds = 16;
+    if (Gop != NULL) {
+      DelaySeconds = 20;
       Width = Gop->Mode->Info->HorizontalResolution;
       Height = Gop->Mode->Info->VerticalResolution;
       for (Index = 0; Index < 3; Index++) {
@@ -565,13 +582,27 @@ LinuxLoaderEntry (IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *SystemTable)
         }
       }
       if (Index == 3) {
-        DelaySeconds = 23;
+        for (Index = 0; Index < 3; Index++) {
+          ZeroMem (&Sample, sizeof (Sample));
+          ProbeStatus = Gop->Blt (Gop, &Sample, EfiBltVideoToBltBuffer,
+                                  Width * (2 * Index + 1) / 6, Height / 2,
+                                  0, 0, 1, 1, sizeof (Sample));
+          if (EFI_ERROR (ProbeStatus)) {
+            break;
+          }
+          if ((Sample.Red != (Index == 0 ? 255 : 0)) ||
+              (Sample.Green != (Index == 1 ? 255 : 0)) ||
+              (Sample.Blue != (Index == 2 ? 255 : 0))) {
+            ProbeStatus = EFI_DEVICE_ERROR;
+            break;
+          }
+        }
+        if (Index == 3) {
+          DelaySeconds = 6;
+        }
       }
-    } else if (Gop != NULL) {
-      DelaySeconds = 10;
-      ProbeStatus = EFI_UNSUPPORTED;
     }
-    DEBUG ((EFI_D_WARN, "SHENG_DISPLAY_PROBE_ACTIVE: GOP timing v2: %u s: %r\n",
+    DEBUG ((EFI_D_WARN, "SHENG_DISPLAY_PROBE_ACTIVE: GOP readback v3: %u s: %r\n",
             (UINT32)DelaySeconds, ProbeStatus));
     gBS->Stall (DelaySeconds * 1000000U);
     gRT->ResetSystem (EfiResetCold, EFI_SUCCESS, 0, NULL);
