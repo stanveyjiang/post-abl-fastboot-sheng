@@ -11,7 +11,6 @@ DEVICE_SPEC="${DEVICE:-}"
 CLEAN_BUILD="${CLEAN_BUILD:-1}"
 PROFILE_ARGS=()
 SHENG_DISPLAY_PROBE=FALSE
-SHENG_DISPLAY_PROBE_ENABLED=0
 
 usage() {
     cat <<EOF
@@ -44,13 +43,8 @@ while [ "$#" -gt 0 ]; do
             shift
             ;;
         --sheng-display-probe)
-            if [ "${DEVICE_SPEC}" != "sm8550/xiaomi-sheng" ]; then
-                echo "ERROR: --sheng-display-probe requires --device sm8550/xiaomi-sheng" >&2
-                exit 2
-            fi
             PROFILE_ARGS=(--sheng-fd-check)
             SHENG_DISPLAY_PROBE=TRUE
-            SHENG_DISPLAY_PROBE_ENABLED=1
             shift
             ;;
         --list-devices)
@@ -505,8 +499,11 @@ if [ -d "Build/${CFG_PACKAGE}" ]; then
     fi
 fi
 
-python3 "${CFG_PLATFORM_BUILD}" "TARGET=${BUILD_TARGET}" "TARGET_DEVICE=${TARGET_DEVICE}" \
-    "SHENG_DISPLAY_PROBE=${SHENG_DISPLAY_PROBE}"
+PLATFORM_ARGS=()
+if [ "${#PROFILE_ARGS[@]}" -gt 0 ]; then
+    PLATFORM_ARGS+=("BLD_*_SHENG_DISPLAY_PROBE=${SHENG_DISPLAY_PROBE}")
+fi
+python3 "${CFG_PLATFORM_BUILD}" "TARGET=${BUILD_TARGET}" "TARGET_DEVICE=${TARGET_DEVICE}" "${PLATFORM_ARGS[@]}"
 mkdir -p "Build/${CFG_PACKAGE}"
 printf '%s\n' "${TARGET_DEVICE}" > "${LAST_DEV_FILE}"
 
@@ -566,13 +563,12 @@ fi
 if [ "${#PROFILE_ARGS[@]}" -gt 0 ]; then
     cp -f "${PACKED_IMG}" "${IMAGES_OUT}/${CFG_OUTPUT_IMG}"
     VERIFY_ARGS=()
-    if [ "${SHENG_DISPLAY_PROBE_ENABLED}" -eq 1 ]; then
+    if [ "$SHENG_DISPLAY_PROBE" = TRUE ]; then
         VERIFY_ARGS+=(--sheng-display-probe)
     fi
     python3 "${SCRIPT_DIR}/verify_rebuilt_images.py" --device-spec "${DEVICE_SPEC}" \
         --output-root "${OUT_DIR}" --variant "${BUILD_VARIANT}" "${VERIFY_ARGS[@]}"
-    if [ "${SHENG_DISPLAY_PROBE_ENABLED}" -eq 1 ]; then
-        : "${SHENG_PROBE_OUTPUT:?Set SHENG_PROBE_OUTPUT to an external encrypted-artifact staging path}"
+    if [ "$SHENG_DISPLAY_PROBE" = TRUE ] && [ -n "${SHENG_PROBE_OUTPUT:-}" ]; then
         mkdir -p "$(dirname "${SHENG_PROBE_OUTPUT}")"
         cp -f "${IMAGES_OUT}/${CFG_OUTPUT_IMG}" "${SHENG_PROBE_OUTPUT}"
     fi

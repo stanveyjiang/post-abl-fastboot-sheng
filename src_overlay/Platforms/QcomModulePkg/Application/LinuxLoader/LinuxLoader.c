@@ -531,7 +531,12 @@ LinuxLoaderEntry (IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *SystemTable)
     ProbeStatus = gBS->LocateProtocol (&gEfiGraphicsOutputProtocolGuid,
                                        NULL, (VOID **)&Gop);
     if (!EFI_ERROR (ProbeStatus) && (Gop != NULL) && (Gop->Mode != NULL) &&
-        (Gop->Mode->Info != NULL)) {
+        (Gop->Mode->Info != NULL) && (Gop->Blt != NULL) &&
+        (Gop->Mode->FrameBufferBase == 0xB8000000) &&
+        (Gop->Mode->FrameBufferSize >= 3048U * 2032U * 4U) &&
+        (Gop->Mode->Info->HorizontalResolution == 3048) &&
+        (Gop->Mode->Info->VerticalResolution == 2032) &&
+        (Gop->Mode->Info->PixelsPerScanLine == 3048)) {
       Width = Gop->Mode->Info->HorizontalResolution;
       Height = Gop->Mode->Info->VerticalResolution;
       for (Index = 0; Index < 3; Index++) {
@@ -556,7 +561,9 @@ LinuxLoaderEntry (IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *SystemTable)
             ProbeStatus));
     gBS->Stall (8000000);
     gRT->ResetSystem (EfiResetCold, EFI_SUCCESS, 0, NULL);
-    CpuDeadLoop ();
+    for (;;) {
+      CpuDeadLoop ();
+    }
   }
 
   if (PablGhWdogIsEnabled ()) {

@@ -122,13 +122,15 @@ jobs:
           else
             build_args=(--device "$DEVICE" --clean --sheng-fd-check)
           fi
-          if ! bash scripts/build_device.sh "${build_args[@]}" 2>&1 | tee "$log"; then
-            if grep -iE 'error|failed|fatal|exception|not found|undefined symbol|AssertionError' "$log" | tail -40 | sed 's/^/::error::/' | tee -a "$GITHUB_STEP_SUMMARY"; then
-              :
-            else
-              tail -80 "$log" | tee -a "$GITHUB_STEP_SUMMARY"
+          check_build() {
+            if ! bash scripts/build_device.sh "$@" 2>&1 | tee "$log"; then
+              grep -iE 'Error:|fatal error|undefined symbol|^ERROR |^Traceback' "$log" | tail -8 | sed 's/^/::error::/' || true
+              exit 1
             fi
-            exit 1
+          }
+          check_build "${build_args[@]}"
+          if [[ "$BUILD_PROBE" != true ]]; then
+            check_build --device "$DEVICE" --clean --sheng-display-probe
           fi
       - name: Encrypt display probe for artifact delivery
         if: env.BUILD_PROBE == 'true'

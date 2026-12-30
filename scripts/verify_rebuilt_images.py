@@ -357,6 +357,7 @@ def verify_universal_core(
     ll_pe: bytes,
     cpudxe_pe: bytes,
     dxe_pe: bytes,
+    sheng_display_probe: bool = False,
 ) -> None:
     vcfg = cfg["verify"]
     sec_tok = (vcfg.get("sec_finder_token") or "PakalaSecFinder").encode("ascii")
@@ -440,6 +441,16 @@ def verify_universal_core(
         f"{img_path.name}: RamPartitionDxe missing gEfiEventExitBootServicesGuid safety disarm"
     )
 
+    marker = b"SHENG_DISPLAY_PROBE_ACTIVE"
+    assert (marker in ll_pe) == sheng_display_probe, f"{img_path.name}: incorrect probe mode"
+    if sheng_display_probe:
+        assert (cfg["soc"], cfg["device"]) == ("sm8550", "xiaomi-sheng")
+        assert uuid.UUID("9042a9de-23dc-4a38-96fb-7aded080516a").bytes_le in ll_pe, "Missing GOP"
+        for token in (b"Post-ABL boot version stamp updated", b"Post-ABL Fastboot one-shot flag detected",
+                      b"FastbootInitialize returned", b"oem set-ui-mode", "FBLOG%u.TXT".encode("utf-16le"),
+                      uuid.UUID("BC0330EB-3410-4951-A617-03898DBE3372").bytes_le):
+            assert token not in ll_pe, f"Unexpected normal loader marker in probe: {token!r}"
+        return
     assert b"UEFI RESV" in ll_pe, (
         f"{img_path.name}: LinuxLoader missing BaseDebugLibSerialPort / UEFI RESV logger"
     )
@@ -950,12 +961,6 @@ def verify_universal_core(
     for s in core_ll_strings:
         assert s in ll_pe, f"{img_path.name}: LinuxLoader missing Core string {s!r}"
 
-    if (cfg["soc"], cfg["device"]) == ("sm8550", "xiaomi-sheng"):
-        marker = b"SHENG_DISPLAY_PROBE_ACTIVE"
-        assert (marker in ll_pe) == sheng_display_probe, (
-            f"{img_path.name}: sheng display probe marker does not match requested mode"
-        )
-
     for u16_s in ["kernel_boot", "pabl_fb", "raw_boot", "_ab", "vbmeta_a"]:
         assert u16_s.encode("utf-16le") in ll_pe, (
             f"{img_path.name}: LinuxLoader missing UTF-16LE trailing target {u16_s!r}"
@@ -1202,7 +1207,7 @@ def verify_oem_capabilities(img_path: Path, cfg: dict, ll_pe: bytes) -> None:
         )
 
 
-def inspect_target_image(img_path: Path, cfg: dict) -> dict:
+def inspect_target_image(img_path: Path, cfg: dict, sheng_display_probe: bool = False) -> dict:
     boot = parse_bootimg(img_path)
     expected_hv = device_config.parse_int(cfg["bootimg"]["header_version"])
     assert boot["header_version"] == expected_hv, (
@@ -1291,9 +1296,10 @@ def inspect_target_image(img_path: Path, cfg: dict) -> dict:
     dxe_pe = get_pe("DxeCore")
 
     verify_universal_core(
-        img_path, cfg, pei_pe, fb_pe, ram_pe, smbios_pe, ll_pe, cpudxe_pe, dxe_pe
+        img_path, cfg, pei_pe, fb_pe, ram_pe, smbios_pe, ll_pe, cpudxe_pe, dxe_pe, sheng_display_probe
     )
-    verify_oem_capabilities(img_path, cfg, ll_pe)
+    if not sheng_display_probe:
+        verify_oem_capabilities(img_path, cfg, ll_pe)
 
     vcfg = cfg["verify"]
     overlay_dir, dxe_ref_dir = resolve_device_dirs(cfg)
@@ -2145,14 +2151,15 @@ def verify_single_device(cfg: dict, out_root: Path, variant: str, sheng_display_
     img_path = product_out / "images" / img_name
     assert img_path.is_file(), f"Missing built boot image: {img_path}"
 
-    img_res = inspect_target_image(img_path, cfg)
+    img_res = inspect_target_image(img_path, cfg, sheng_display_probe)
 
     fd_path = product_out / "intermediates" / fd_name
     assert fd_path.is_file(), f"Missing intermediate FD: {fd_path}"
     fd_bytes = fd_path.read_bytes()
     fd_sha = sha256_bytes(fd_bytes)
     assert fd_sha == img_res["fd_sha256"], f"{fd_name} does not match {img_name} FD payload"
-    noavb_vbh_res = verify_noavb_vbh(img_path, cfg, fd_bytes)
+    noavb_vbh_res = ({"status": "not applicable: display probe"} if sheng_display_probe
+                     else verify_noavb_vbh(img_path, cfg, fd_bytes))
     extract_profile_res = verify_declarative_extract_profile(cfg, product_out)
 
     vcfg = cfg["verify"]
