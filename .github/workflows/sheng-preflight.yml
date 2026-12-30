@@ -123,7 +123,11 @@ jobs:
             build_args=(--device "$DEVICE" --clean --sheng-fd-check)
           fi
           if ! bash scripts/build_device.sh "${build_args[@]}" 2>&1 | tee "$log"; then
-            grep -iE 'error|failed|fatal|exception|not found' "$log" | tail -12 | sed 's/^/::error::/' || true
+            if grep -iE 'error|failed|fatal|exception|not found|undefined symbol|AssertionError' "$log" | tail -40 | sed 's/^/::error::/' | tee -a "$GITHUB_STEP_SUMMARY"; then
+              :
+            else
+              tail -80 "$log" | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
             exit 1
           fi
       - name: Encrypt display probe for artifact delivery
