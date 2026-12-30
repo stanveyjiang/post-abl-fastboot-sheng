@@ -9,6 +9,7 @@ OUT_DIR="${REPO_WIN}/output"
 
 DEVICE_SPEC="${DEVICE:-}"
 CLEAN_BUILD="${CLEAN_BUILD:-1}"
+PROFILE_ARGS=()
 
 usage() {
     cat <<EOF
@@ -18,6 +19,7 @@ Options:
   --device <soc>/<device>  Build the device profile at config/devices/<soc>/<device>.json
                            (default: \${BUILD_SOC:-sm8750}/\${TARGET_DEVICE:-lenovo-tb522})
   --clean                  Force clean sync & rebuild (CLEAN_BUILD=1)
+  --sheng-fd-check         Clean sheng trial build ending at FD validation
   --incremental            Incremental rebuild preserving Build/<Pkg> when safe (CLEAN_BUILD=0)
   --list-devices           List available <soc>/<device> profiles and exit
   -h, --help               Show this help message
@@ -33,6 +35,10 @@ while [ "$#" -gt 0 ]; do
             fi
             DEVICE_SPEC="$2"
             shift 2
+            ;;
+        --sheng-fd-check)
+            PROFILE_ARGS=(--sheng-fd-check)
+            shift
             ;;
         --list-devices)
             python3 "${SCRIPT_DIR}/device_config.py" --list
@@ -62,8 +68,13 @@ if [ -z "${DEVICE_SPEC}" ]; then
     DEVICE_SPEC="${BUILD_SOC:-sm8750}/${TARGET_DEVICE:-lenovo-tb522}"
 fi
 
-DEVICE_ENV="$(python3 "${SCRIPT_DIR}/device_config.py" --device "${DEVICE_SPEC}" --shell-env)"
+DEVICE_ENV="$(python3 "${SCRIPT_DIR}/device_config.py" --device "${DEVICE_SPEC}" --shell-env "${PROFILE_ARGS[@]}")"
 eval "${DEVICE_ENV}"
+if [ "${#PROFILE_ARGS[@]}" -gt 0 ]; then
+    CLEAN_BUILD=1
+    EXPORT_PATCH=0
+    python3 "${SCRIPT_DIR}/verify_rebuilt_images.py" --device-spec "${DEVICE_SPEC}" --extracted-only
+fi
 
 BUILD_SOC="${CFG_SOC}"
 TARGET_DEVICE="${CFG_DEVICE}"
@@ -486,6 +497,14 @@ FD_PATH="Build/${CFG_PACKAGE}/${BUILD_TARGET}_CLANGPDB/FV/${CFG_FD_FILENAME}"
 if [ ! -f "${FD_PATH}" ]; then
     echo "ERROR: Expected FD not found: ${FD_PATH}" >&2
     exit 1
+fi
+if [ "${#PROFILE_ARGS[@]}" -gt 0 ]; then
+    if [ "$(stat -c %s "${FD_PATH}")" -ne "$((CFG_BOOTSHIM_SIZE))" ]; then
+        echo "ERROR: FD size does not match the sheng BootShim region" >&2
+        exit 1
+    fi
+    sha256sum "${FD_PATH}"
+    exit 0
 fi
 cp -f "${FD_PATH}" "${INTERMEDIATES_OUT}/${CFG_INTERM_FD}"
 if [ -n "${CFG_INTERM_DTB_SRC}" ] && [ -f "${CFG_INTERM_DTB_SRC}" ]; then

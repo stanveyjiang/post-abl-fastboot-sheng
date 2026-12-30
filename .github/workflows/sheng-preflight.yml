@@ -5,8 +5,15 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/sheng-preflight.yml'
-      - 'src_overlay/Platforms/KailuaPkg/Device/xiaomi-sheng/Library/**'
+      - 'src_overlay/Platforms/KailuaPkg/**'
+      - 'scripts/build_device.sh'
+      - 'config/devices/sm8550/xiaomi-sheng.json'
   workflow_dispatch:
+    inputs:
+      build_fd:
+        description: Clean EDK2 build and check sheng FD size
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -42,10 +49,11 @@ jobs:
           done
 
   verify:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[sheng-edk2]'))
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 60
     env:
+      BUILD_FD: ${{ github.event_name == 'push' || inputs.build_fd }}
       DEVICE: sm8550/xiaomi-sheng
       ASSET: sm8550-xiaomi-sheng.tar.xz
     steps:
@@ -53,6 +61,7 @@ jobs:
         with:
           persist-credentials: false
 
+          fetch-depth: 0
       - name: Download private stock inputs
         env:
           GH_TOKEN: ${{ secrets.FW_SEED_GH_TOKEN }}
@@ -71,3 +80,29 @@ jobs:
           echo "ac07c18d2f3cfdfc0d19540684a58e7a3553f7a0cdc13be29506c189c53456e3  $seed" | sha256sum --check
           python3 scripts/extract_dxe.py --device "$DEVICE" --firmware "$seed"
           python3 scripts/verify_rebuilt_images.py --device-spec "$DEVICE" --extracted-only
+
+      - uses: actions/setup-python@v5
+        if: env.BUILD_FD == 'true'
+        with:
+          python-version: "3.11"
+      - name: Install EDK2 dependencies
+        if: env.BUILD_FD == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-14 lld-14 llvm-14 \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu libc6-dev-arm64-cross \
+            linux-libc-dev-arm64-cross mono-devel ca-certificates-mono build-essential \
+            uuid-dev nasm acpica-tools rsync curl git xz-utils ca-certificates \
+            fonts-dejavu-core fonts-droid-fallback libfreetype6
+      - name: Prepare pinned upstream sources
+        if: env.BUILD_FD == 'true'
+        run: bash scripts/setup_wsl_env.sh
+      - name: Clean build and check Kailua FD
+        if: env.BUILD_FD == 'true'
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/sheng-build.log"
+          if ! bash scripts/build_device.sh --device "$DEVICE" --clean --sheng-fd-check 2>&1 | tee "$log"; then
+            grep -iE 'error|failed|fatal|exception|not found' "$log" | tail -12 | sed 's/^/::error::/' || true
+            exit 1
+          fi

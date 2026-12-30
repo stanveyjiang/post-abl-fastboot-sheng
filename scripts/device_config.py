@@ -162,6 +162,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--list", action="store_true", help="List available <soc>/<device> profiles")
     parser.add_argument("--device", default="", help="Device spec '<soc>/<device>'")
     parser.add_argument("--shell-env", action="store_true", help="Print shell-eval-safe CFG_* assignments")
+    parser.add_argument("--sheng-fd-check", action="store_true", help="Export the sheng FD trial build profile")
     args = parser.parse_args(argv)
 
     if args.list:
@@ -174,7 +175,10 @@ def main(argv: list[str] | None = None) -> int:
 
     cfg = load_device_spec(args.device)
     if args.shell_env:
-        if cfg.get("extraction_only"):
+        if args.sheng_fd_check:
+            if args.device != "sm8550/xiaomi-sheng" or not cfg.get("extraction_only"):
+                parser.error("--sheng-fd-check requires the extraction-only sheng profile")
+        elif cfg.get("extraction_only"):
             parser.error(f"{args.device} is marked extraction_only and cannot be built")
         print(emit_shell_env(cfg))
     else:
