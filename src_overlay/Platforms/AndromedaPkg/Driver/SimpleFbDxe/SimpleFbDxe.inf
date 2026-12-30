@@ -19,6 +19,7 @@
   AndromedaPkg/AndromedaPkg.dec
 
 [LibraryClasses]
+  TimerLib
   BaseLib
   ReportStatusCodeLib
   UefiLib

@@ -11,6 +11,7 @@
   ExtendedMemoryMap.h
 
 [FixedPcd]
+  gAndromedaPkgTokenSpaceGuid.PcdShengDisplayProbe
   gArmTokenSpaceGuid.PcdSystemMemoryBase
   gArmTokenSpaceGuid.PcdSystemMemorySize
   gAndromedaPkgTokenSpaceGuid.PcdMLVMBase
@@ -31,6 +32,7 @@
   gEfiEventExitBootServicesGuid
 
 [LibraryClasses]
+  TimerLib
   BaseLib
   ReportStatusCodeLib
   UefiLib

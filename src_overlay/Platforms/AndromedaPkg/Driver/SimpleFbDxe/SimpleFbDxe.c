@@ -11,6 +11,7 @@
 #include <Library/MemoryAllocationLib.h>
 #include <Library/MemoryMapHelperLib.h>
 #include <Library/PcdLib.h>
+#include <Library/TimerLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
 
@@ -188,9 +189,9 @@ SimpleFbDxeInitialize(
   EFI_HANDLE hUEFIDisplayHandle = NULL;
 
   if (FixedPcdGetBool (PcdShengDisplayProbe)) {
-    // v5: move the timing checkpoint here, before touching display memory.
-    DEBUG ((DEBUG_WARN, "SHENG_SIMPLEFB_ENTRY_7S\n"));
-    gBS->Stall (7000000);
+    // Use the same delay API as the earlier RAM checkpoint.
+    DEBUG ((DEBUG_WARN, "SHENG_SIMPLEFB_TIMER_7S\n"));
+    MicroSecondDelay (7000000);
   }
 
   /* Retrieve simple frame buffer from pre-SEC bootloader */

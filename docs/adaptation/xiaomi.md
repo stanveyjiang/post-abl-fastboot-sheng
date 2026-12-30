@@ -197,6 +197,8 @@ GOP readback v3 遍历 GOP 句柄，找到首个地址、容量、尺寸与行�
 
 v4 在 PrePi 解压首个固件卷成功后、加载 DXE Core 前请求延迟 7 秒。v5 移除此延迟，改在 SimpleFbDxe 入口查询显示内存前调用 Stall 等待 7 秒。两者都保留 v3 的 GOP 逻辑，普通构建不启用延迟。若 v5 相对 v3 仍多约 7 秒，支持已进入显示驱动，但不证明 GOP 注册成功或 LinuxLoader 已运行；若总时长回到 v3 水平，还要考虑固定超时或 Stall 未生效。
 
+v6 在 RamPartitionDxe 读取内存分区前等待 4 秒，在 SimpleFbDxe 入口等待 7 秒，两处均使用 MicroSecondDelay。与 v3 相比，额外约 4 秒支持已进入内存驱动，额外约 11 秒支持两个检查点均执行；若只多约 7 秒，也要考虑前一驱动未执行或计时无效。固定超时可能遮蔽延迟，不能只凭时间定位具体故障驱动。
+
 历史对照：`python scripts/sheng_entry_probe.py` 仅接受首测版（限定 SHA-256），在 BootShim 前增加 12 秒等待，保留旧探针固定 8 秒等待，不用于后续版本。
 
 ## 硬件与固件基线对比

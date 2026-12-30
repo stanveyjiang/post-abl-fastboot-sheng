@@ -55,6 +55,7 @@
 #include <Library/ArmMmuLib.h>
 #include <Library/ArmPlatformLib.h>
 #include <Library/PcdLib.h>
+#include <Library/TimerLib.h>
 #include <Library/IoLib.h>
 
 #include <Library/PlatformMemoryMapLib.h>
@@ -234,6 +235,11 @@ RamPartitionDxeInitialize(
   PARM_MEMORY_REGION_DESCRIPTOR_EX MemoryDescriptorEx =
       gExtendedMemoryDescriptorEx;
   UINTN Index = 1;
+
+  if (FixedPcdGetBool (PcdShengDisplayProbe)) {
+    DEBUG ((DEBUG_WARN, "SHENG_RAM_ENTRY_4S\n"));
+    MicroSecondDelay (4000000);
+  }
 
   // Get RAM Partition Info
   NumPartitionEntries = 0;

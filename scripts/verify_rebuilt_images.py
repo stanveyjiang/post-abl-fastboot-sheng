@@ -443,7 +443,11 @@ def verify_universal_core(
 
     marker = b"SHENG_DISPLAY_PROBE_ACTIVE"
     assert b"SHENG_PRE_DXE_DELAY_7S" not in pei_pe, "Unexpected v4 PrePi delay"
-    assert (b"SHENG_SIMPLEFB_ENTRY_7S" in fb_pe) == sheng_display_probe, (
+    assert b"SHENG_SIMPLEFB_ENTRY_7S" not in fb_pe, "Unexpected v5 Stall checkpoint"
+    assert (b"SHENG_RAM_ENTRY_4S" in ram_pe) == sheng_display_probe, (
+        f"{img_path.name}: incorrect RamPartitionDxe timing probe mode"
+    )
+    assert (b"SHENG_SIMPLEFB_TIMER_7S" in fb_pe) == sheng_display_probe, (
         f"{img_path.name}: incorrect SimpleFbDxe timing probe mode"
     )
     assert (marker in ll_pe) == sheng_display_probe, f"{img_path.name}: incorrect probe mode"
