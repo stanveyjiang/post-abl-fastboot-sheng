@@ -64,7 +64,7 @@
 
 [Components.common]
 !if $(SHENG_DISPLAY_PROBE) == TRUE
-  $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/PreClockProbe.inf
+  $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/PostClockProbe.inf
 !endif
   AndromedaPkg/Driver/SimpleFbDxe/SimpleFbDxe.inf
   AndromedaPkg/Driver/RamPartitionDxe/RamPartitionDxe.inf

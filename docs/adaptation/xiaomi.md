@@ -201,6 +201,8 @@ v6 在 RamPartitionDxe 读取内存分区前等待 4 秒，在 SimpleFbDxe 入�
 
 v7 将 4 秒检查点移至 RamPartitionDxe 主路径返回前，提前返回时不等待。7 秒检查点改为仅探针版打包的 PreClockProbe，紧邻 ClockDxe 之前。额外约 4 秒支持内存驱动走到末尾，额外约 11 秒支持两个检查点都执行，不代表 ClockDxe 已经启动。普通版保留原有 87 项 APRIORI 顺序。
 
+v8 保留内存驱动末尾的 4 秒等待，将 7 秒检查点移到 ClockDxe 紧后。若相对 v7 缩短约 7 秒，优先排查 ClockDxe 调度及计时源变化；若时长相近，支持调度已越过该位置，不能证明驱动初始化成功。
+
 历史对照：`python scripts/sheng_entry_probe.py` 仅接受首测版（限定 SHA-256），在 BootShim 前增加 12 秒等待，保留旧探针固定 8 秒等待，不用于后续版本。
 
 ## 硬件与固件基线对比

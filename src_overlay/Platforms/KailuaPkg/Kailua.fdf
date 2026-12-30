@@ -80,7 +80,7 @@ READ_LOCK_STATUS   = TRUE
 
   !include $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/APRIORI.inc
 !if $(SHENG_DISPLAY_PROBE) == TRUE
-  INF $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/PreClockProbe.inf
+  INF $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/PostClockProbe.inf
 !endif
   INF AndromedaPkg/Driver/SimpleFbDxe/SimpleFbDxe.inf
   INF AndromedaPkg/Driver/RamPartitionDxe/RamPartitionDxe.inf

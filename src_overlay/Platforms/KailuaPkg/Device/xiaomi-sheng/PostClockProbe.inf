@@ -1,13 +1,13 @@
 [Defines]
   INF_VERSION = 0x00010005
-  BASE_NAME = PreClockProbe
+  BASE_NAME = PostClockProbe
   FILE_GUID = 4a0fcfb1-5417-496c-adac-105ca4301138
   MODULE_TYPE = DXE_DRIVER
   VERSION_STRING = 1.0
-  ENTRY_POINT = PreClockProbeEntry
+  ENTRY_POINT = PostClockProbeEntry
 
 [Sources]
-  PreClockProbe.c
+  PostClockProbe.c
 
 [Packages]
   MdePkg/MdePkg.dec

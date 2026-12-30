@@ -1349,10 +1349,10 @@ def inspect_target_image(img_path: Path, cfg: dict, sheng_display_probe: bool = 
     assert (checkpoint in inner_by_guid) == sheng_display_probe, "Incorrect checkpoint packaging"
     assert apriori_guids.count(checkpoint) == int(sheng_display_probe), "Incorrect checkpoint count"
     if sheng_display_probe:
-        assert b"SHENG_PRE_CLOCK_7S" in get_pe_by_guid(checkpoint)
-        assert apriori_guids.index(checkpoint) + 1 == apriori_guids.index(
+        assert b"SHENG_POST_CLOCK_7S" in get_pe_by_guid(checkpoint)
+        assert apriori_guids.index(checkpoint) - 1 == apriori_guids.index(
             "4db5dea6-5302-4d1a-8a82-677a683b0d29"
-        ), "Expected checkpoint immediately before ClockDxe"
+        ), "Expected checkpoint immediately after ClockDxe"
     for om_guid in omitted:
         assert om_guid not in apriori_guids, (
             f"{img_path.name}: omitted DXE ({om_guid}) must not appear in APRIORI"
@@ -2077,12 +2077,12 @@ def verify_sheng_apriori(dev: Path) -> dict:
         assert main.count(include) == 1, f"Expected one FvMain include: {name}"
 
     apriori = [line for line in lines(dev / "APRIORI.inc") if line]
-    probe = "INF $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/PreClockProbe.inf"
+    probe = "INF $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/PostClockProbe.inf"
     for block in (main, apriori):
         pos = block.index(probe)
         assert block[pos - 1:pos + 2] == ["!if $(SHENG_DISPLAY_PROBE) == TRUE", probe, "!endif"]
         if block is apriori:
-            assert block[pos + 2].endswith("/ClockDxe/ClockDxe.inf")
+            assert block[pos - 2].endswith("/ClockDxe/ClockDxe.inf")
         del block[pos - 1:pos + 2]
     assert apriori[0] == "APRIORI DXE {" and apriori[-1] == "}", "Invalid APRIORI DXE block"
     modules = []
