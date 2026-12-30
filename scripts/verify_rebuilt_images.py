@@ -939,6 +939,7 @@ def verify_universal_core(
         "INDEX.TXT", "FBLOG%u.TXT", "KLOG%u.TXT", "KPANIC.TXT", "PREVLOG.TXT",
     )]
     log_files.append(b"=== PABL-FB MU_RING_LOG")
+    log_files.append(uuid.UUID("BC0330EB-3410-4951-A617-03898DBE3372").bytes_le)  # gEfiLogFSPartitionGuid
     if (cfg["soc"], cfg["device"]) == ("sm8550", "xiaomi-sheng"):
         for marker in log_files:
             assert marker not in ll_pe, f"{img_path.name}: sheng LogFs writer marker {marker!r}"
@@ -1015,9 +1016,6 @@ def verify_universal_core(
 
     assert uuid.UUID("fa5f306b-f47d-4ac4-a47d-882f8204ec30").bytes_le in ll_pe, (
         f"{img_path.name}: LinuxLoader missing gQcomSpmiProtocolGuid"
-    )
-    assert uuid.UUID("BC0330EB-3410-4951-A617-03898DBE3372").bytes_le in ll_pe, (
-        f"{img_path.name}: LinuxLoader missing gEfiLogFSPartitionGuid"
     )
     assert uuid.UUID("1b596d0d-481f-cb9b-a305-34826d76c153").bytes_le in ll_pe, (
         f"{img_path.name}: LinuxLoader missing gQcomPmicRtcProtocolGuid"
