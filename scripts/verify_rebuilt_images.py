@@ -2037,6 +2037,36 @@ def verify_declarative_extract_profile(cfg: dict, product_out: Path) -> dict:
     }
 
 
+def verify_sheng_apriori(dev: Path) -> dict:
+    """Check direct FvMain references, not runtime dispatch or DEPEX."""
+    def lines(path: Path) -> list[str]:
+        return [line.split("#", 1)[0].strip() for line in path.read_text(encoding="utf-8").splitlines()]
+
+    fdf = lines(dev.parents[1] / "Kailua.fdf")
+    main = fdf[fdf.index("[FV.FvMain]") + 1:fdf.index("[FV.FVMAIN_COMPACT]")]
+    for name in ("APRIORI.inc", "DXE.inc"):
+        include = f"!include $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/{name}"
+        assert main.count(include) == 1, f"Expected one FvMain include: {name}"
+
+    apriori = [line for line in lines(dev / "APRIORI.inc") if line]
+    assert apriori[0] == "APRIORI DXE {" and apriori[-1] == "}", "Invalid APRIORI DXE block"
+    modules = []
+    for line in apriori[1:-1]:
+        match = re.fullmatch(r"INF\s+(\S+\.inf)", line)
+        assert match, f"Unexpected APRIORI entry: {line}"
+        modules.append(match[1])
+    assert len(modules) == len(set(modules)), "Duplicate sheng APRIORI module"
+    assert len(modules) == 87, f"Unexpected sheng APRIORI module count: {len(modules)}"
+    packaged = re.findall(r"^INF[ \t]+(\S+\.inf)$", "\n".join(main + lines(dev / "DXE.inc")), re.M)
+    for module in modules:
+        assert packaged.count(module) == 1, f"Expected one FvMain declaration for {module}"
+
+    # These three stock drivers are packaged but not forced into early dispatch.
+    deferred = {Path(path).stem for path in set(packaged) - set(modules) if "/Binaries/" in path}
+    assert deferred == {"ParserDxe", "PsStateDxe", "SerialPortDxe"}, f"Unexpected deferred DXE: {deferred}"
+    return {"modules": len(modules), "outside_apriori": sorted(deferred)}
+
+
 def verify_extracted_device(cfg: dict, out_root: Path, variant: str) -> dict:
     """Check cached stock inputs and the overlay without claiming a boot image passed."""
     product = out_root / "target" / "product" / cfg["soc"] / cfg["device"] / variant
@@ -2060,6 +2090,8 @@ def verify_extracted_device(cfg: dict, out_root: Path, variant: str) -> dict:
         report["cached_dtb_verified"] = True
 
     dev = ROOT / "src_overlay" / "Platforms" / cfg["package"] / "Device" / cfg["device"]
+    if (cfg["soc"], cfg["device"]) == ("sm8550", "xiaomi-sheng"):
+        report["apriori"] = verify_sheng_apriori(dev)
     if cfg.get("extraction_only"):
         source = (dev / "Library/PlatformMemoryMapLib/PlatformMemoryMapLib.c").read_text(encoding="utf-8")
         regions = sorted(

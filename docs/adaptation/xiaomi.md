@@ -155,7 +155,9 @@ python scripts/verify_rebuilt_images.py --device-spec sm8550/xiaomi-sheng --extr
 - 两份 N81A 面板 XML 均为 3048×2032。提取缓存包含 64 个未改动的原厂驱动和 54 个资源文件（含外层 `uefiplat.cfg`）。覆盖层使用开源 FontDxe 和仓库现有的 Pakala SEC 协议查找库，平台构建脚本、ACPI 和 FDT 引用沿用锁定的 Kailua 上游。
 - 实机 `adspslpi` 的范围为 `[0x9EA00000, 0xA3080000)`，与原厂 Demura 前 6 MiB 重合。覆盖层将交集单独列为不可缓存的保留内存，余下 Demura 保持原属性。该处理仍需运行时验证。
 
-`EXTRACTION CHECKS PASSED` 仅表示本地提取缓存与档案、覆盖层静态检查通过。此阶段没有验证成品镜像。
+静态检查还会核对 `APRIORI.inc` 中的 87 个启动模块是否唯一且均在 FvMain 中声明。64 个原厂驱动中，`ParserDxe`、`PsStateDxe`、`SerialPortDxe` 仅列入打包清单，不在优先调度清单中。
+
+`EXTRACTION CHECKS PASSED` 仅表示本地提取缓存与档案、覆盖层静态检查通过。此阶段没有验证成品镜像、运行时依赖或实际调度顺序。
 
 ## 硬件与固件基线对比
 
