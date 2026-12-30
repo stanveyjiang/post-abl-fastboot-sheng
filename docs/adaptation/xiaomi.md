@@ -173,7 +173,7 @@ python scripts/verify_rebuilt_images.py --device-spec sm8550/xiaomi-sheng --extr
 
 ### GitHub Actions 预检
 
-推送到 `main` 且变更 KailuaPkg、sheng 设备配置、BootLib 的 `LinuxLoaderLib.c`、`scripts/build_device.sh` 或预检工作流时，`compile-maps` 使用锁定上游头文件，将内存表和配置表编译成 AArch64 目标文件。
+推送到 `main` 且变更 KailuaPkg、sheng 设备配置、BootLib 的 `LinuxLoaderLib.c`、`scripts/build_device.sh`、`scripts/verify_rebuilt_images.py` 或预检工作流时，`compile-maps` 使用锁定上游头文件，将内存表和配置表编译成 AArch64 目标文件。
 
 在上面的提取命令末尾加 `--export-seed output/seeds/sm8550-xiaomi-sheng.tar.xz`，将生成的未加密归档仅放在私有种子仓库的 Release 中。工作流固定校验该归档的 SHA-256，重新打包或更换基线后需核对并更新摘要。
 

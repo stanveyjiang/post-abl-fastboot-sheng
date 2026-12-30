@@ -8,6 +8,7 @@ on:
       - 'src_overlay/Platforms/KailuaPkg/**'
       - 'src_overlay/Platforms/QcomModulePkg/Library/BootLib/LinuxLoaderLib.c'
       - 'scripts/build_device.sh'
+      - 'scripts/verify_rebuilt_images.py'
       - 'config/devices/sm8550/xiaomi-sheng.json'
   workflow_dispatch:
     inputs:

@@ -682,7 +682,6 @@ def verify_universal_core(
         b"Usage: fastboot oem wdog-test [status|probe|bite [ms]]\x00",
         b"wdog probe PASS\x00",
         b"wdog bite armed\x00",
-        b"wdog-bite\x00",
         b"oem boot-wdog\x00",
         b"boot-wdog\x00",
         b"oem avb2-passthrough\x00",
@@ -752,8 +751,6 @@ def verify_universal_core(
         b"%s lacks PABL-FB; flash pabl_fb or raw_boot",
         b"oem boot-recovery",
         b"detected Recovery boot from StockABL handoff",
-        b"boot-linux-exit",
-        b"fastboot-init",
         b"pending OTA verification (Successful=0",
         b"Post-ABL boot version stamp updated at misc+0x%x",
         b"pabl-fb-version",
@@ -948,7 +945,7 @@ def verify_universal_core(
     else:
         core_ll_strings.extend(log_files)
         core_ll_strings.extend(name.encode("utf-16le") for name in ("logfs", "FASTBOOT", "KERNEL"))
-        core_ll_strings.extend([b"cmd-boot-start", b"exit-bs"])
+        core_ll_strings.extend([b"cmd-boot-start", b"exit-bs", b"wdog-bite\x00", b"boot-linux-exit", b"fastboot-init"])
     for s in core_ll_strings:
         assert s in ll_pe, f"{img_path.name}: LinuxLoader missing Core string {s!r}"
 
