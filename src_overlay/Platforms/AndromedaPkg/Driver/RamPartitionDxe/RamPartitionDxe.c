@@ -236,11 +236,6 @@ RamPartitionDxeInitialize(
       gExtendedMemoryDescriptorEx;
   UINTN Index = 1;
 
-  if (FixedPcdGetBool (PcdShengDisplayProbe)) {
-    DEBUG ((DEBUG_WARN, "SHENG_RAM_ENTRY_4S\n"));
-    MicroSecondDelay (4000000);
-  }
-
   // Get RAM Partition Info
   NumPartitionEntries = 0;
   Status = GetRamPartitions(&RamPartitionEntries, &NumPartitionEntries);
@@ -341,5 +336,9 @@ RamPartitionDxeInitialize(
          &mExitBsWdogEvent
          );
 
+  if (FixedPcdGetBool (PcdShengDisplayProbe)) {
+    DEBUG ((DEBUG_WARN, "SHENG_RAM_END_4S\n"));
+    MicroSecondDelay (4000000);
+  }
   return Status;
 }

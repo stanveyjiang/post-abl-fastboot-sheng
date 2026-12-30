@@ -199,6 +199,8 @@ v4 在 PrePi 解压首个固件卷成功后、加载 DXE Core 前请求延迟 7 
 
 v6 在 RamPartitionDxe 读取内存分区前等待 4 秒，在 SimpleFbDxe 入口等待 7 秒，两处均使用 MicroSecondDelay。与 v3 相比，额外约 4 秒支持已进入内存驱动，额外约 11 秒支持两个检查点均执行；若只多约 7 秒，也要考虑前一驱动未执行或计时无效。固定超时可能遮蔽延迟，不能只凭时间定位具体故障驱动。
 
+v7 将 4 秒检查点移至 RamPartitionDxe 主路径返回前，提前返回时不等待。7 秒检查点改为仅探针版打包的 PreClockProbe，紧邻 ClockDxe 之前。额外约 4 秒支持内存驱动走到末尾，额外约 11 秒支持两个检查点都执行，不代表 ClockDxe 已经启动。普通版保留原有 87 项 APRIORI 顺序。
+
 历史对照：`python scripts/sheng_entry_probe.py` 仅接受首测版（限定 SHA-256），在 BootShim 前增加 12 秒等待，保留旧探针固定 8 秒等待，不用于后续版本。
 
 ## 硬件与固件基线对比
