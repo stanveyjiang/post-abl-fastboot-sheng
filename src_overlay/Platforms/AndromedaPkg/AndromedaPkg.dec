@@ -144,3 +144,4 @@
   # Keep PrePi/DXE framebuffer serial logs visible on screen during bring-up
   gAndromedaPkgTokenSpaceGuid.PcdPablEarlyVerboseScreenLog|FALSE|BOOLEAN|0x00000a60a
   gAndromedaPkgTokenSpaceGuid.PcdPablLogFsWrites|TRUE|BOOLEAN|0x00000a60b
+  gAndromedaPkgTokenSpaceGuid.PcdShengDisplayProbe|FALSE|BOOLEAN|0x00000a60c

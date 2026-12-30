@@ -10,6 +10,8 @@ OUT_DIR="${REPO_WIN}/output"
 DEVICE_SPEC="${DEVICE:-}"
 CLEAN_BUILD="${CLEAN_BUILD:-1}"
 PROFILE_ARGS=()
+SHENG_DISPLAY_PROBE=FALSE
+SHENG_DISPLAY_PROBE_ENABLED=0
 
 usage() {
     cat <<EOF
@@ -20,6 +22,7 @@ Options:
                            (default: \${BUILD_SOC:-sm8750}/\${TARGET_DEVICE:-lenovo-tb522})
   --clean                  Force clean sync & rebuild (CLEAN_BUILD=1)
   --sheng-fd-check         Clean sheng trial build with temporary Boot v4 verification
+  --sheng-display-probe    Build a non-booting sheng GOP color-bar probe image
   --incremental            Incremental rebuild preserving Build/<Pkg> when safe (CLEAN_BUILD=0)
   --list-devices           List available <soc>/<device> profiles and exit
   -h, --help               Show this help message
@@ -38,6 +41,16 @@ while [ "$#" -gt 0 ]; do
             ;;
         --sheng-fd-check)
             PROFILE_ARGS=(--sheng-fd-check)
+            shift
+            ;;
+        --sheng-display-probe)
+            if [ "${DEVICE_SPEC}" != "sm8550/xiaomi-sheng" ]; then
+                echo "ERROR: --sheng-display-probe requires --device sm8550/xiaomi-sheng" >&2
+                exit 2
+            fi
+            PROFILE_ARGS=(--sheng-fd-check)
+            SHENG_DISPLAY_PROBE=TRUE
+            SHENG_DISPLAY_PROBE_ENABLED=1
             shift
             ;;
         --list-devices)
@@ -492,7 +505,8 @@ if [ -d "Build/${CFG_PACKAGE}" ]; then
     fi
 fi
 
-python3 "${CFG_PLATFORM_BUILD}" "TARGET=${BUILD_TARGET}" "TARGET_DEVICE=${TARGET_DEVICE}"
+python3 "${CFG_PLATFORM_BUILD}" "TARGET=${BUILD_TARGET}" "TARGET_DEVICE=${TARGET_DEVICE}" \
+    "SHENG_DISPLAY_PROBE=${SHENG_DISPLAY_PROBE}"
 mkdir -p "Build/${CFG_PACKAGE}"
 printf '%s\n' "${TARGET_DEVICE}" > "${LAST_DEV_FILE}"
 
@@ -551,8 +565,17 @@ fi
 
 if [ "${#PROFILE_ARGS[@]}" -gt 0 ]; then
     cp -f "${PACKED_IMG}" "${IMAGES_OUT}/${CFG_OUTPUT_IMG}"
+    VERIFY_ARGS=()
+    if [ "${SHENG_DISPLAY_PROBE_ENABLED}" -eq 1 ]; then
+        VERIFY_ARGS+=(--sheng-display-probe)
+    fi
     python3 "${SCRIPT_DIR}/verify_rebuilt_images.py" --device-spec "${DEVICE_SPEC}" \
-        --output-root "${OUT_DIR}" --variant "${BUILD_VARIANT}"
+        --output-root "${OUT_DIR}" --variant "${BUILD_VARIANT}" "${VERIFY_ARGS[@]}"
+    if [ "${SHENG_DISPLAY_PROBE_ENABLED}" -eq 1 ]; then
+        : "${SHENG_PROBE_OUTPUT:?Set SHENG_PROBE_OUTPUT to an external encrypted-artifact staging path}"
+        mkdir -p "$(dirname "${SHENG_PROBE_OUTPUT}")"
+        cp -f "${IMAGES_OUT}/${CFG_OUTPUT_IMG}" "${SHENG_PROBE_OUTPUT}"
+    fi
     exit 0
 fi
 

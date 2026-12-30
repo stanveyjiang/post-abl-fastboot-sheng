@@ -108,6 +108,7 @@
 	AndromedaPkg/AndromedaPkg.dec
 
 [LibraryClasses]
+	PcdLib
 	DxeServicesTableLib
 	UefiLib
 	UefiApplicationEntryPoint
@@ -159,6 +160,7 @@
 	gEfiNvme0Guid
 
 [Protocols]
+	gEfiGraphicsOutputProtocolGuid
 	gEfiSimpleTextInputExProtocolGuid
 	gEfiBlockIoProtocolGuid
 	gEfiLoadedImageProtocolGuid
@@ -179,6 +181,7 @@
 	gQcomRngProtocolGuid
 
 [FixedPcd]
+	gAndromedaPkgTokenSpaceGuid.PcdShengDisplayProbe
 	gQcomTokenSpaceGuid.EnableMdtpSupport
 	gAndromedaPkgTokenSpaceGuid.PcdBootHwWdogTimeoutMs
 	gQcomTokenSpaceGuid.PcdPablNoAvbSupported

@@ -76,6 +76,7 @@
 #include <Library/DeviceInfo.h>
 #include <Library/DrawUI.h>
 #include <Library/MemoryAllocationLib.h>
+#include <Library/PcdLib.h>
 #include <Library/PartitionTableUpdate.h>
 #include <Library/ShutdownServices.h>
 #include <Library/StackCanary.h>
@@ -84,6 +85,7 @@
 #include <Library/UpdateCmdLine.h>
 #include <Protocol/EFICardInfo.h>
 #include <Protocol/BlockIo.h>
+#include <Protocol/GraphicsOutput.h>
 #include <Protocol/SimpleFileSystem.h>
 #include <Library/DevicePathLib.h>
 #include <Library/FastbootMenu.h>
@@ -517,6 +519,45 @@ LinuxLoaderEntry (IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *SystemTable)
   UINT64 T0, TC, TCfg, TBan, TDev, TPtn, TBrd, TPrev;
 
   DEBUG ((EFI_D_WARN, "Loader Build Info: %a %a\n", __DATE__, __TIME__));
+
+  if (FixedPcdGetBool (PcdShengDisplayProbe)) {
+    EFI_GRAPHICS_OUTPUT_PROTOCOL *Gop = NULL;
+    EFI_STATUS ProbeStatus;
+    EFI_GRAPHICS_OUTPUT_BLT_PIXEL Pixel;
+    UINTN Width;
+    UINTN Height;
+    UINTN Index;
+
+    ProbeStatus = gBS->LocateProtocol (&gEfiGraphicsOutputProtocolGuid,
+                                       NULL, (VOID **)&Gop);
+    if (!EFI_ERROR (ProbeStatus) && (Gop != NULL) && (Gop->Mode != NULL) &&
+        (Gop->Mode->Info != NULL)) {
+      Width = Gop->Mode->Info->HorizontalResolution;
+      Height = Gop->Mode->Info->VerticalResolution;
+      for (Index = 0; Index < 3; Index++) {
+        ZeroMem (&Pixel, sizeof (Pixel));
+        if (Index == 0) {
+          Pixel.Red = 0xFF;
+        } else if (Index == 1) {
+          Pixel.Green = 0xFF;
+        } else {
+          Pixel.Blue = 0xFF;
+        }
+        ProbeStatus = Gop->Blt (Gop, &Pixel, EfiBltVideoFill, 0, 0,
+                                (Width * Index) / 3, 0,
+                                (Width * (Index + 1)) / 3 - (Width * Index) / 3,
+                                Height, 0);
+        if (EFI_ERROR (ProbeStatus)) {
+          break;
+        }
+      }
+    }
+    DEBUG ((EFI_D_WARN, "SHENG_DISPLAY_PROBE_ACTIVE: before storage access: %r\n",
+            ProbeStatus));
+    gBS->Stall (8000000);
+    gRT->ResetSystem (EfiResetCold, EFI_SUCCESS, 0, NULL);
+    CpuDeadLoop ();
+  }
 
   if (PablGhWdogIsEnabled ()) {
     PablGhWdogPet ();

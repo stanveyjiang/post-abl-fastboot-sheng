@@ -181,6 +181,18 @@ python scripts/verify_rebuilt_images.py --device-spec sm8550/xiaomi-sheng --extr
 
 勾选 `build_fd` 或在满足上述路径条件的推送末次提交说明中加入 `[sheng-edk2]`，可在种子检查后调用 `bash scripts/build_device.sh --device sm8550/xiaomi-sheng --clean --sheng-fd-check`。该模式干净编译，检查 `SM8550_EFI.fd` 与 BootShim 预留的 4 MiB 是否一致，然后打包 Boot v4 并调用 `verify_rebuilt_images.py` 检查临时产物。工作流仅保留日志，实机启动仍待验证。
 
+显示链路首测使用 Actions 手动输入 `build_probe`。执行前在源码仓库设置 Secret `SHENG_PROBE_ARTIFACT_KEY`（自行生成高熵口令并妥善保存）。该探针在 `LinuxLoader` 入口只调用 GOP 填充红、绿、蓝三条色带，等待 8 秒后请求冷重启；没有取得 GOP 时也会等待后重启。此路径位于块设备连接、misc 读取和普通启动之前。工作流先校验探针标记，再只上传 AES-256-CBC/PBKDF2 加密的镜像附件，保留 3 天；SHA-256 写入 Actions 摘要。下载 `.enc` 后在本地用同一口令解密：
+
+```sh
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 250000 \
+  -pass env:SHENG_PROBE_ARTIFACT_KEY \
+  -in sheng-display-probe.img.enc -out sheng-display-probe.img
+```
+
+先将保存的口令放入当前 shell 环境变量 `SHENG_PROBE_ARTIFACT_KEY`，避免把口令直接写进命令历史。
+
+该探针用于验证 UEFI/GOP 画面后自动重启，不是 Fastboot 菜单或日常启动镜像。确认构建与校验成功后，再安排真机测试。
+
 ## 硬件与固件基线对比
 
 | 项目 | Xiaomi 15 Pro（`haotian` / `O2`） | Xiaomi 15（`dada` / `O3`） |

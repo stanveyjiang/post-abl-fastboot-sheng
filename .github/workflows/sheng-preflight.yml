@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/sheng-preflight.yml'
       - 'src_overlay/Platforms/KailuaPkg/**'
+      - 'src_overlay/Platforms/AndromedaPkg/**'
+      - 'src_overlay/Platforms/QcomModulePkg/Application/LinuxLoader/**'
       - 'src_overlay/Platforms/QcomModulePkg/Library/BootLib/LinuxLoaderLib.c'
       - 'scripts/build_device.sh'
       - 'scripts/verify_rebuilt_images.py'
@@ -14,6 +16,10 @@ on:
     inputs:
       build_fd:
         description: Clean EDK2 build and verify temporary Boot v4 image
+        type: boolean
+        default: false
+      build_probe:
+        description: Build, verify, and upload an encrypted non-booting display probe
         type: boolean
         default: false
 
@@ -55,7 +61,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      BUILD_FD: ${{ github.event_name == 'push' || inputs.build_fd }}
+      BUILD_FD: ${{ github.event_name == 'push' || inputs.build_fd || inputs.build_probe }}
+      BUILD_PROBE: ${{ inputs.build_probe }}
       DEVICE: sm8550/xiaomi-sheng
       ASSET: sm8550-xiaomi-sheng.tar.xz
     steps:
@@ -75,8 +82,13 @@ jobs:
           gh release download "$SEED_TAG" --repo "$SEED_REPO" --pattern "$ASSET" --dir "$RUNNER_TEMP"
 
       - name: Verify seed and extracted overlay (no image build)
+        env:
+          SHENG_PROBE_ARTIFACT_KEY: ${{ secrets.SHENG_PROBE_ARTIFACT_KEY }}
         run: |
           set -euo pipefail
+          if [[ "$BUILD_PROBE" == 'true' ]]; then
+            : "${SHENG_PROBE_ARTIFACT_KEY:?Configure SHENG_PROBE_ARTIFACT_KEY before requesting a probe build}"
+          fi
           seed="$RUNNER_TEMP/$ASSET"
           trap 'rm -f "$seed"' EXIT
           echo "ac07c18d2f3cfdfc0d19540684a58e7a3553f7a0cdc13be29506c189c53456e3  $seed" | sha256sum --check
@@ -104,7 +116,32 @@ jobs:
         run: |
           set -euo pipefail
           log="$RUNNER_TEMP/sheng-build.log"
-          if ! bash scripts/build_device.sh --device "$DEVICE" --clean --sheng-fd-check 2>&1 | tee "$log"; then
+          if [[ "$BUILD_PROBE" == 'true' ]]; then
+            export SHENG_PROBE_OUTPUT="$RUNNER_TEMP/sheng-display-probe.img"
+            build_args=(--device "$DEVICE" --clean --sheng-display-probe)
+          else
+            build_args=(--device "$DEVICE" --clean --sheng-fd-check)
+          fi
+          if ! bash scripts/build_device.sh "${build_args[@]}" 2>&1 | tee "$log"; then
             grep -iE 'error|failed|fatal|exception|not found' "$log" | tail -12 | sed 's/^/::error::/' || true
             exit 1
           fi
+      - name: Encrypt display probe for artifact delivery
+        if: env.BUILD_PROBE == 'true'
+        env:
+          SHENG_PROBE_ARTIFACT_KEY: ${{ secrets.SHENG_PROBE_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          : "${SHENG_PROBE_ARTIFACT_KEY:?Configure SHENG_PROBE_ARTIFACT_KEY before requesting a probe build}"
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 250000 \
+            -pass env:SHENG_PROBE_ARTIFACT_KEY \
+            -in "$RUNNER_TEMP/sheng-display-probe.img" \
+            -out "$RUNNER_TEMP/sheng-display-probe.img.enc"
+          sha256sum "$RUNNER_TEMP/sheng-display-probe.img" | tee "$RUNNER_TEMP/sheng-display-probe.sha256"
+          cat "$RUNNER_TEMP/sheng-display-probe.sha256" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: env.BUILD_PROBE == 'true'
+        with:
+          name: sheng-display-probe-encrypted
+          path: ${{ runner.temp }}/sheng-display-probe.img.enc
+          retention-days: 3

@@ -73,6 +73,9 @@
 !include $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/DXE.dsc.inc
 !include QcomPkg/QcomPkg.dsc.inc
 !include $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/PcdsFixedAtBuild.dsc.inc
+!if $(SHENG_DISPLAY_PROBE) == TRUE
+  gAndromedaPkgTokenSpaceGuid.PcdShengDisplayProbe|TRUE
+!endif
 !include AndromedaPkg/Andromeda.dsc.inc
 !include AndromedaPkg/Frontpage.dsc.inc
 

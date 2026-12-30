@@ -950,6 +950,12 @@ def verify_universal_core(
     for s in core_ll_strings:
         assert s in ll_pe, f"{img_path.name}: LinuxLoader missing Core string {s!r}"
 
+    if (cfg["soc"], cfg["device"]) == ("sm8550", "xiaomi-sheng"):
+        marker = b"SHENG_DISPLAY_PROBE_ACTIVE"
+        assert (marker in ll_pe) == sheng_display_probe, (
+            f"{img_path.name}: sheng display probe marker does not match requested mode"
+        )
+
     for u16_s in ["kernel_boot", "pabl_fb", "raw_boot", "_ab", "vbmeta_a"]:
         assert u16_s.encode("utf-16le") in ll_pe, (
             f"{img_path.name}: LinuxLoader missing UTF-16LE trailing target {u16_s!r}"
@@ -2129,7 +2135,7 @@ def verify_extracted_device(cfg: dict, out_root: Path, variant: str) -> dict:
     return report
 
 
-def verify_single_device(cfg: dict, out_root: Path, variant: str) -> dict:
+def verify_single_device(cfg: dict, out_root: Path, variant: str, sheng_display_probe: bool = False) -> dict:
     soc = cfg["soc"]
     device = cfg["device"]
     product_out = out_root / "target" / "product" / soc / device / variant
@@ -2188,15 +2194,20 @@ def main() -> None:
     parser.add_argument("--all-built", action="store_true", help="Verify every configured device with a built image")
     parser.add_argument("--extracted-only", action="store_true", help="Check the extraction cache without a boot image")
     parser.add_argument("--sheng-uefi", type=Path, help="Check sheng SEC protocols against stock uefi.img")
+    parser.add_argument("--sheng-display-probe", action="store_true", help="Require the non-booting sheng display probe")
     args = parser.parse_args()
     if args.sheng_uefi and not args.extracted_only:
         parser.error("--sheng-uefi requires --extracted-only")
+    if args.sheng_display_probe and args.extracted_only:
+        parser.error("--sheng-display-probe requires a built Boot image")
     if args.extracted_only and args.all_built:
         parser.error("--extracted-only cannot be combined with --all-built")
 
     out_root = Path(args.output_root)
 
     if args.all_built:
+        if args.sheng_display_probe:
+            parser.error("--sheng-display-probe cannot be combined with --all-built")
         results = {}
         for spec in device_config.list_device_specs():
             cfg = device_config.load_device_spec(spec)
@@ -2234,7 +2245,7 @@ def main() -> None:
         print(json.dumps(report, indent=2))
         print("EXTRACTION CHECKS PASSED. No boot image verified.")
         return
-    report = verify_single_device(cfg, out_root, args.variant)
+    report = verify_single_device(cfg, out_root, args.variant, args.sheng_display_probe)
 
     print(json.dumps(report, indent=2))
     print("ALL VERIFICATION CHECKS PASSED.")
