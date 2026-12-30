@@ -115,6 +115,7 @@
     ],
     "dxe_binary_patches": {},
     "memory_map_checks": [
+      {"name": "USB", "addr": "0x0A600000", "length": "0x00200000"},
       {"name": "UEFI Log", "addr": "0x81CE4000", "length": "0x00010000"},
       {"name": "RSRV1", "addr": "0x86E00000", "length": "0x02A00000"},
       {"name": "ADSP Demura", "addr": "0xA2A80000", "length": "0x00600000"},

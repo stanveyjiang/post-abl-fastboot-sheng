@@ -2106,6 +2106,21 @@ def verify_extracted_device(cfg: dict, out_root: Path, variant: str) -> dict:
             key = (int(region["addr"], 0), int(region["length"], 0), region["name"])
             assert key in regions, f"Missing or mismatched memory region: {region}"
         report["overlay_memory_regions"] = len(regions)
+        if (cfg["soc"], cfg["device"]) == ("sm8550", "xiaomi-sheng"):
+            pcds = (dev / "PcdsFixedAtBuild.dsc.inc").read_text(encoding="utf-8")
+            resolution = []
+            for axis in ("Width", "Height"):
+                values = re.findall(
+                    rf"^\s*gAndromedaPkgTokenSpaceGuid\.PcdMipiFrameBuffer{axis}\s*\|\s*(\w+)\s*(?:#.*)?$",
+                    pcds, re.M,
+                )
+                assert len(values) == 1, f"Expected a single framebuffer {axis} PCD"
+                resolution.append(int(values[0], 0))
+            assert resolution == cfg["verify"]["expected_resolution"], f"Unexpected display size: {resolution}"
+            display_sizes = [size for _, size, name in regions if name == "Display Reserved"]
+            frame_bytes = resolution[0] * resolution[1] * 4
+            assert len(display_sizes) == 1 and 0 < frame_bytes <= display_sizes[0], "Invalid framebuffer reservation"
+            report["framebuffer_bytes"] = frame_bytes
     return report
 
 
