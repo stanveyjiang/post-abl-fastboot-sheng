@@ -289,6 +289,12 @@ PeiContinueBoot(VOID* ARGS)
   Status = DecompressFirstFv ();
   ASSERT_EFI_ERROR (Status);
 
+  if (FixedPcdGetBool (PcdShengDisplayProbe) && !EFI_ERROR (Status)) {
+    // Shift only the pre-DXE boundary relative to the v3 GOP probe.
+    DEBUG ((DEBUG_WARN, "SHENG_PRE_DXE_DELAY_7S\n"));
+    MicroSecondDelay (7000000);
+  }
+
   // Load the DXE Core and transfer control to it
   Status = LoadDxeCoreFromFv (NULL, 0);
   ASSERT_EFI_ERROR (Status);

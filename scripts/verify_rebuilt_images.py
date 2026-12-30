@@ -442,6 +442,9 @@ def verify_universal_core(
     )
 
     marker = b"SHENG_DISPLAY_PROBE_ACTIVE"
+    assert (b"SHENG_PRE_DXE_DELAY_7S" in pei_pe) == sheng_display_probe, (
+        f"{img_path.name}: incorrect PrePi timing probe mode"
+    )
     assert (marker in ll_pe) == sheng_display_probe, f"{img_path.name}: incorrect probe mode"
     if sheng_display_probe:
         assert (cfg["soc"], cfg["device"]) == ("sm8550", "xiaomi-sheng")
