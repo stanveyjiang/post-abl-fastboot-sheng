@@ -1,0 +1,38 @@
+name: Sheng firmware preflight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      DEVICE: sm8550/xiaomi-sheng
+      ASSET: sm8550-xiaomi-sheng.tar.xz
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download private stock inputs
+        env:
+          GH_TOKEN: ${{ secrets.FW_SEED_GH_TOKEN }}
+          SEED_REPO: ${{ vars.FW_SEED_REPO || format('{0}/post-abl-fastboot-seeds', github.repository_owner) }}
+          SEED_TAG: ${{ vars.FW_SEED_TAG || 'seeds-v1' }}
+        run: |
+          set -euo pipefail
+          : "${GH_TOKEN:?Configure FW_SEED_GH_TOKEN with read-only access to the seed repository}"
+          gh release download "$SEED_TAG" --repo "$SEED_REPO" --pattern "$ASSET" --dir "$RUNNER_TEMP"
+
+      - name: Verify seed and extracted overlay (no image build)
+        run: |
+          set -euo pipefail
+          seed="$RUNNER_TEMP/$ASSET"
+          trap 'rm -f "$seed"' EXIT
+          echo "ac07c18d2f3cfdfc0d19540684a58e7a3553f7a0cdc13be29506c189c53456e3  $seed" | sha256sum --check
+          python3 scripts/extract_dxe.py --device "$DEVICE" --firmware "$seed"
+          python3 scripts/verify_rebuilt_images.py --device-spec "$DEVICE" --extracted-only

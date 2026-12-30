@@ -159,6 +159,12 @@ python scripts/verify_rebuilt_images.py --device-spec sm8550/xiaomi-sheng --extr
 
 `EXTRACTION CHECKS PASSED` 仅表示本地提取缓存与档案、覆盖层静态检查通过。此阶段没有验证成品镜像、运行时依赖或实际调度顺序。
 
+### GitHub Actions 手动预检
+
+在上面的提取命令末尾加 `--export-seed output/seeds/sm8550-xiaomi-sheng.tar.xz`，将生成的未加密归档仅放在私有种子仓库的 Release 中。工作流固定校验该归档的 SHA-256，重新打包或更换基线后需核对并更新摘要。
+
+默认仓库为 `<owner>/post-abl-fastboot-seeds`，标签为 `seeds-v1`，可用变量 `FW_SEED_REPO` 和 `FW_SEED_TAG` 覆盖。在源码仓库配置仅对种子仓库具有 Contents 只读权限的 Secret `FW_SEED_GH_TOKEN`。在 Actions 中选择 `Sheng firmware preflight`，从可信分支手动运行。此任务只下载、提取和验证，不缓存固件、不编译、不发布。
+
 ## 硬件与固件基线对比
 
 | 项目 | Xiaomi 15 Pro（`haotian` / `O2`） | Xiaomi 15（`dada` / `O3`） |
