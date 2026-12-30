@@ -524,19 +524,27 @@ LinuxLoaderEntry (IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *SystemTable)
     EFI_GRAPHICS_OUTPUT_PROTOCOL *Gop = NULL;
     EFI_STATUS ProbeStatus;
     EFI_GRAPHICS_OUTPUT_BLT_PIXEL Pixel;
+    // Distinguish probe outcomes even if the panel remains blank.
+    UINTN DelaySeconds = 3;
     UINTN Width;
     UINTN Height;
     UINTN Index;
 
     ProbeStatus = gBS->LocateProtocol (&gEfiGraphicsOutputProtocolGuid,
                                        NULL, (VOID **)&Gop);
-    if (!EFI_ERROR (ProbeStatus) && (Gop != NULL) && (Gop->Mode != NULL) &&
+    if (EFI_ERROR (ProbeStatus)) {
+      Gop = NULL;
+    } else if (Gop == NULL) {
+      ProbeStatus = EFI_NOT_FOUND;
+    }
+    if ((Gop != NULL) && (Gop->Mode != NULL) &&
         (Gop->Mode->Info != NULL) && (Gop->Blt != NULL) &&
         (Gop->Mode->FrameBufferBase == 0xB8000000) &&
         (Gop->Mode->FrameBufferSize >= 3048U * 2032U * 4U) &&
         (Gop->Mode->Info->HorizontalResolution == 3048) &&
         (Gop->Mode->Info->VerticalResolution == 2032) &&
         (Gop->Mode->Info->PixelsPerScanLine == 3048)) {
+      DelaySeconds = 16;
       Width = Gop->Mode->Info->HorizontalResolution;
       Height = Gop->Mode->Info->VerticalResolution;
       for (Index = 0; Index < 3; Index++) {
@@ -556,10 +564,16 @@ LinuxLoaderEntry (IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *SystemTable)
           break;
         }
       }
+      if (Index == 3) {
+        DelaySeconds = 23;
+      }
+    } else if (Gop != NULL) {
+      DelaySeconds = 10;
+      ProbeStatus = EFI_UNSUPPORTED;
     }
-    DEBUG ((EFI_D_WARN, "SHENG_DISPLAY_PROBE_ACTIVE: before storage access: %r\n",
-            ProbeStatus));
-    gBS->Stall (8000000);
+    DEBUG ((EFI_D_WARN, "SHENG_DISPLAY_PROBE_ACTIVE: GOP timing v2: %u s: %r\n",
+            (UINT32)DelaySeconds, ProbeStatus));
+    gBS->Stall (DelaySeconds * 1000000U);
     gRT->ResetSystem (EfiResetCold, EFI_SUCCESS, 0, NULL);
     for (;;) {
       CpuDeadLoop ();

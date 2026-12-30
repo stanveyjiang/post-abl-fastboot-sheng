@@ -181,7 +181,7 @@ python scripts/verify_rebuilt_images.py --device-spec sm8550/xiaomi-sheng --extr
 
 勾选 `build_fd` 或在满足上述路径条件的推送末次提交说明中加入 `[sheng-edk2]`，可在种子检查后调用 `bash scripts/build_device.sh --device sm8550/xiaomi-sheng --clean --sheng-fd-check`。该模式干净编译，检查 `SM8550_EFI.fd` 与 BootShim 预留的 4 MiB 是否一致，然后打包 Boot v4 并调用 `verify_rebuilt_images.py` 检查临时产物。工作流仅保留日志，实机启动仍待验证。
 
-显示链路首测使用 Actions 手动输入 `build_probe`。执行前在源码仓库设置 Secret `SHENG_PROBE_ARTIFACT_KEY`（自行生成高熵口令并妥善保存）。该探针在 `LinuxLoader` 入口只调用 GOP 填充红、绿、蓝三条色带，等待 8 秒后请求冷重启；没有取得 GOP 时也会等待后重启。此路径位于块设备连接、misc 读取和普通启动之前。工作流先校验探针标记，再只上传 AES-256-CBC/PBKDF2 加密的镜像附件，保留 3 天；SHA-256 写入 Actions 摘要。下载 `.enc` 后在本地用同一口令解密：
+显示链路测试使用 Actions 手动输入 `build_probe`。执行前在源码仓库设置 Secret `SHENG_PROBE_ARTIFACT_KEY`（自行生成高熵口令并妥善保存）。探针在 `LinuxLoader` 入口尝试用 GOP 绘制红绿蓝三条色带，然后等待并请求冷重启。此路径位于块设备连接、misc 读取和普通启动之前。工作流先校验探针标记，再只上传 AES-256-CBC/PBKDF2 加密的镜像附件，保留 3 天；SHA-256 写入 Actions 摘要。下载 `.enc` 后在本地用同一口令解密：
 
 ```sh
 openssl enc -d -aes-256-cbc -pbkdf2 -iter 250000 \
@@ -193,7 +193,9 @@ openssl enc -d -aes-256-cbc -pbkdf2 -iter 250000 \
 
 普通完整预检会额外运行 `--sheng-display-probe` 干净构建，分别验证普通版和探针版，不导出附件，无需附件口令。探针不包含常规 Fastboot 菜单路径，不能用于日常启动。更早的原厂 DXE 行为和冷重启是否成功仍需验证，不能保证全程只读。禁止刷入分区。
 
-首测无色带时，可用 `python scripts/sheng_entry_probe.py` 从已解密的首测版（限定 SHA-256）生成 `output/sheng-test/sheng-entry-12s.img`。仅用 fastboot boot 临时启动，记录 Booting OKAY 至首次小米 Logo 的时间。入口在原 BootShim 前通过虚拟计数器等待约 12 秒，保留原探针的 8 秒等待。计数器访问异常或看门狗复位都可能影响观察，不能仅凭时长断言执行到哪个模块。
+GOP timing v2 不附加入口等待。未取得 GOP 等 3 秒，接口或显示参数不符等 10 秒，绘制返回错误等 16 秒，三次绘制均返回非错误等 23 秒。只用 fastboot boot 临时启动，记录回车至首次小米 Logo 的时间，另计下载、初始化及重启耗时。看门狗可能提前复位，不能仅凭时长断言执行到哪个模块，绘制返回成功也不代表面板已显示。
+
+历史对照：`python scripts/sheng_entry_probe.py` 仅接受首测版（限定 SHA-256），在 BootShim 前增加 12 秒等待，保留旧探针固定 8 秒等待，不用于 v2。
 
 ## 硬件与固件基线对比
 

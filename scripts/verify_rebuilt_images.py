@@ -445,6 +445,7 @@ def verify_universal_core(
     assert (marker in ll_pe) == sheng_display_probe, f"{img_path.name}: incorrect probe mode"
     if sheng_display_probe:
         assert (cfg["soc"], cfg["device"]) == ("sm8550", "xiaomi-sheng")
+        assert marker + b": GOP timing v2:" in ll_pe, "Missing timed GOP probe"
         assert uuid.UUID("9042a9de-23dc-4a38-96fb-7aded080516a").bytes_le in ll_pe, "Missing GOP"
         for token in (b"Post-ABL boot version stamp updated", b"Post-ABL Fastboot one-shot flag detected",
                       b"FastbootInitialize returned", b"oem set-ui-mode", "FBLOG%u.TXT".encode("utf-16le"),
