@@ -1446,12 +1446,17 @@ def verify_tb522_sec_protocol_finder() -> dict:
     )
     if not uefi_a.exists():
         return {"status": "SKIPPED (local uefi_a.img readback not present)"}
-    data = uefi_a.read_bytes()
+    return verify_stock_sec_protocols(uefi_a.read_bytes(), 0xA703CE48, 0xA703C0E8)
+
+
+def verify_stock_sec_protocols(data: bytes, expected_sched: int, expected_dtb: int) -> dict:
     fv0_off = data.find(b"_FVH") - 0x28
+    assert fv0_off >= 0, "Missing stock firmware volume"
     fv = data[fv0_off : fv0_off + 0x400000]
     te_off = 0x1000
-    while struct.unpack_from("<I", fv, te_off)[0] != 0xAA645A56:
+    while te_off + 4 <= len(fv) and struct.unpack_from("<I", fv, te_off)[0] != 0xAA645A56:
         te_off += 4
+    assert te_off + 40 <= len(fv), "Missing stock XBLCore TE"
     assert 0xA7000000 + te_off == 0xA7001F38, f"Unexpected TE offset 0x{te_off:x}"
 
     file_size = struct.unpack_from("<I", fv, te_off - 4)[0] & 0xFFFFFF
@@ -1558,8 +1563,8 @@ def verify_tb522_sec_protocol_finder() -> dict:
 
     sched_phys = find_proto("8ec2bd8d-56d7-49ef-8796-631778f8ebf8")
     dtb_phys = find_proto("3a06e1e8-61f6-11eb-bbed-4b476e2ff6a7")
-    assert sched_phys == 0xA703CE48, f"Expected SchedIntf 0xA703CE48, got 0x{sched_phys:x}"
-    assert dtb_phys == 0xA703C0E8, f"Expected SecDtb 0xA703C0E8, got 0x{dtb_phys:x}"
+    assert sched_phys == expected_sched, f"Expected SchedIntf {expected_sched:#x}, got {sched_phys!r}"
+    assert dtb_phys == expected_dtb, f"Expected SecDtb {expected_dtb:#x}, got {dtb_phys!r}"
     return {
         "xblcore_te_phys": f"0x{0xA7000000 + te_off:08x}",
         "sched_intf_phys": f"0x{sched_phys:08x}",
@@ -2107,6 +2112,8 @@ def verify_extracted_device(cfg: dict, out_root: Path, variant: str) -> dict:
             assert key in regions, f"Missing or mismatched memory region: {region}"
         report["overlay_memory_regions"] = len(regions)
         if (cfg["soc"], cfg["device"]) == ("sm8550", "xiaomi-sheng"):
+            assert (0xA7000000, 0x400000, "FD Reserved I") in regions, "Missing sheng XBLCore reservation"
+            assert not re.search(r'^\s*\{\s*"Kernel Log"', source, re.M), "Review sheng log placement before enabling it"
             pcds = (dev / "PcdsFixedAtBuild.dsc.inc").read_text(encoding="utf-8")
             resolution = []
             for axis in ("Width", "Height"):
@@ -2182,7 +2189,10 @@ def main() -> None:
     parser.add_argument("--output-root", default=str(OUT), help="Root output directory")
     parser.add_argument("--all-built", action="store_true", help="Verify every configured device with a built image")
     parser.add_argument("--extracted-only", action="store_true", help="Check the extraction cache without a boot image")
+    parser.add_argument("--sheng-uefi", type=Path, help="Check sheng SEC protocols against stock uefi.img")
     args = parser.parse_args()
+    if args.sheng_uefi and not args.extracted_only:
+        parser.error("--sheng-uefi requires --extracted-only")
     if args.extracted_only and args.all_built:
         parser.error("--extracted-only cannot be combined with --all-built")
 
@@ -2215,7 +2225,15 @@ def main() -> None:
         cfg = device_config.load_device_config(args.soc, args.device)
 
     if args.extracted_only:
-        print(json.dumps(verify_extracted_device(cfg, out_root, args.variant), indent=2))
+        report = verify_extracted_device(cfg, out_root, args.variant)
+        if args.sheng_uefi:
+            if (cfg["soc"], cfg["device"]) != ("sm8550", "xiaomi-sheng"):
+                parser.error("--sheng-uefi requires sm8550/xiaomi-sheng")
+            data = extract_dxe.normalize_uefi_elf_bytes(args.sheng_uefi.read_bytes())
+            if hashlib.sha256(data).hexdigest() != cfg["firmware_extract"]["uefi_elf_sha256"]:
+                parser.error("Unexpected sheng UEFI ELF SHA-256")
+            report["sec_finder_unit"] = verify_stock_sec_protocols(data, 0xA703A948, 0xA703A0C8)
+        print(json.dumps(report, indent=2))
         print("EXTRACTION CHECKS PASSED. No boot image verified.")
         return
     report = verify_single_device(cfg, out_root, args.variant)

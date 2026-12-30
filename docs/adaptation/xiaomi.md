@@ -148,6 +148,7 @@ Xiaomi Pad 6S Pro 12.4（`24018RPACC`，12 GB / 256 GB）的 `sm8550/xiaomi-shen
 ```powershell
 python scripts/extract_dxe.py --device sm8550/xiaomi-sheng --firmware <解包目录>
 python scripts/verify_rebuilt_images.py --device-spec sm8550/xiaomi-sheng --extracted-only
+python scripts/verify_rebuilt_images.py --device-spec sm8550/xiaomi-sheng --extracted-only --sheng-uefi <解包目录>/uefi.img
 ```
 
 - 完整 `uefi.img` 的 SHA-256 为 `250034aae121b30c2f3e1150158181bf1902af71098205a389981cd07c32c4b2`。提取器先剔除 ELF 段尾的全零填充，档案中的 `uefi_elf_sha256` 对应剔除后的文件。
@@ -162,6 +163,7 @@ python scripts/verify_rebuilt_images.py --device-spec sm8550/xiaomi-sheng --extr
 - `ro.boot.dtbo_idx=47` 对应原厂 sheng 覆盖。实机 `splash_region` 从 `0xB8000000` 开始，长度为 `0x02B00000`。按 SimpleFbDxe 的每像素 4 字节计算，3048 × 2032 单帧需要 24,774,144 字节。实际扫描行跨度待验证。
 - 第 47 项和实机的 `demura_region_0`、`demura_region_1` 均为零范围。`dump_display_region` 为 `[0xA4A80000, 0xA4A80800)`。基础 DTB 中的 `demura_heap_region` 使用动态分配。
 - Android 的 `ramoops@0xa7000000` 与启动阶段的 `FD Reserved I` 共用 `[0xA7000000, 0xA7400000)`。评估跨重启日志时需考虑启动阶段对这段内存的使用。
+- 当前内存表不声明 `Kernel Log`。单独规划日志区前，不要将上述地址作为 PABL 日志区。可选的 `--sheng-uefi` 先核对原厂 ELF 摘要，再验证 XBLCore TE（`0xA7001F38`）、SchedIntf（`0xA703A948`）和 SecDtb（`0xA703A0C8`）。检查仅针对磁盘镜像，无法确认 ABL 交接时内存仍完整。
 - 实机 UDC 为 `a600000.dwc3`，与原厂基础 DTB 和平台 USB 映射的基址一致。USB 枚举和供电行为待实机验证。
 
 静态检查还会核对 `APRIORI.inc` 中的 87 个启动模块是否唯一且均在 FvMain 中声明。64 个原厂驱动中，`ParserDxe`、`PsStateDxe`、`SerialPortDxe` 仅列入打包清单，不在优先调度清单中。
