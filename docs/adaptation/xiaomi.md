@@ -193,6 +193,8 @@ openssl enc -d -aes-256-cbc -pbkdf2 -iter 250000 \
 
 普通完整预检会额外运行 `--sheng-display-probe` 干净构建，分别验证普通版和探针版，不导出附件，无需附件口令。探针不包含常规 Fastboot 菜单路径，不能用于日常启动。更早的原厂 DXE 行为和冷重启是否成功仍需验证，不能保证全程只读。禁止刷入分区。
 
+首测无色带时，可用 `python scripts/sheng_entry_probe.py` 从已解密的首测版（限定 SHA-256）生成 `output/sheng-test/sheng-entry-12s.img`。仅用 fastboot boot 临时启动，记录 Booting OKAY 至首次小米 Logo 的时间。入口在原 BootShim 前通过虚拟计数器等待约 12 秒，保留原探针的 8 秒等待。计数器访问异常或看门狗复位都可能影响观察，不能仅凭时长断言执行到哪个模块。
+
 ## 硬件与固件基线对比
 
 | 项目 | Xiaomi 15 Pro（`haotian` / `O2`） | Xiaomi 15（`dada` / `O3`） |
