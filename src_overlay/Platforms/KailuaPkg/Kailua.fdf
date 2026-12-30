@@ -81,8 +81,8 @@ READ_LOCK_STATUS   = TRUE
   !include $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/APRIORI.inc
 !if $(SHENG_DISPLAY_PROBE) == TRUE
   INF $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/PostSpmiProbe.inf
-  INF $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/PostUfsProbe.inf
-  INF $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/PostChargerProbe.inf
+  INF $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/PostScmProbe.inf
+  INF $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/PreSpmiProbe.inf
 !endif
   INF AndromedaPkg/Driver/SimpleFbDxe/SimpleFbDxe.inf
   INF AndromedaPkg/Driver/RamPartitionDxe/RamPartitionDxe.inf

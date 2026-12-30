@@ -1344,6 +1344,10 @@ def inspect_target_image(img_path: Path, cfg: dict, sheng_display_probe: bool = 
         for i in range(0, len(apriori_raw), 16)
     ]
     assert "4a0fcfb1-5417-496c-adac-105ca4301138" not in inner_by_guid, "Stale clock checkpoint"
+    if sheng_display_probe:
+        assert apriori_guids.index("5988f617-7876-445d-bd31-590b8e4e2b6c") + 1 == apriori_guids.index(
+            "2a7b4bef-80cd-49e1-b473-374ba4d673fc"
+        ), "Expected checkpoint immediately before SPMIDxe"
     for name, checkpoint, driver, anchor in SHENG_CHECKPOINTS:
         assert (checkpoint in inner_by_guid) == sheng_display_probe, f"Incorrect packaging: {name}"
         assert apriori_guids.count(checkpoint) == int(sheng_display_probe), f"Incorrect count: {name}"
@@ -2066,8 +2070,8 @@ def verify_declarative_extract_profile(cfg: dict, product_out: Path) -> dict:
 
 SHENG_CHECKPOINTS = (
     ("PostSpmiProbe", "733438ba-10f6-4355-8b00-abecae4e3597", "SPMIDxe", "2a7b4bef-80cd-49e1-b473-374ba4d673fc"),
-    ("PostUfsProbe", "11d755a9-bdd1-496c-bb81-845b09921236", "UFSDxe", "0d35cd8e-97ea-4f9a-96af-0f0d89f76567"),
-    ("PostChargerProbe", "5988f617-7876-445d-bd31-590b8e4e2b6c", "QcomChargerDxeLA", "4bce7f36-428e-4393-99e3-7e0844404dba"),
+    ("PostScmProbe", "11d755a9-bdd1-496c-bb81-845b09921236", "ScmDxeCompat", "d8f91ddc-87c8-42a2-963e-8dd24a9f1fb5"),
+    ("PreSpmiProbe", "5988f617-7876-445d-bd31-590b8e4e2b6c", "I2C", "04de8591-d2b3-4077-bbbe-b12070094eb6"),
 )
 
 
@@ -2092,7 +2096,9 @@ def verify_sheng_apriori(dev: Path) -> dict:
     for probe, (_, _, driver, _) in zip(probes, SHENG_CHECKPOINTS):
         pos = apriori.index(probe)
         assert apriori[pos - 1:pos + 2] == [guard, probe, "!endif"]
-        assert apriori[pos - 2].endswith(f"/{driver}/{driver}.inf")
+        assert apriori[pos - 2].endswith(f"/{driver}.inf")
+        if driver == "I2C":
+            assert apriori[pos + 2].endswith("/SPMIDxe/SPMIDxe.inf")
         del apriori[pos - 1:pos + 2]
     assert apriori[0] == "APRIORI DXE {" and apriori[-1] == "}", "Invalid APRIORI DXE block"
     modules = []
