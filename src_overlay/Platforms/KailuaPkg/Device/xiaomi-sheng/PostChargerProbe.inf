@@ -1,13 +1,13 @@
 [Defines]
   INF_VERSION = 0x00010005
-  BASE_NAME = PostClockProbe
-  FILE_GUID = 4a0fcfb1-5417-496c-adac-105ca4301138
+  BASE_NAME = PostChargerProbe
+  FILE_GUID = 5988f617-7876-445d-bd31-590b8e4e2b6c
   MODULE_TYPE = DXE_DRIVER
   VERSION_STRING = 1.0
-  ENTRY_POINT = PostClockProbeEntry
+  ENTRY_POINT = DxeCheckpointEntry
 
 [Sources]
-  PostClockProbe.c
+  DxeCheckpoint.c
 
 [Packages]
   MdePkg/MdePkg.dec

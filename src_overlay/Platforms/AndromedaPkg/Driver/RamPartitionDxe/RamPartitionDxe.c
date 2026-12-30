@@ -55,7 +55,6 @@
 #include <Library/ArmMmuLib.h>
 #include <Library/ArmPlatformLib.h>
 #include <Library/PcdLib.h>
-#include <Library/TimerLib.h>
 #include <Library/IoLib.h>
 
 #include <Library/PlatformMemoryMapLib.h>
@@ -336,9 +335,5 @@ RamPartitionDxeInitialize(
          &mExitBsWdogEvent
          );
 
-  if (FixedPcdGetBool (PcdShengDisplayProbe)) {
-    DEBUG ((DEBUG_WARN, "SHENG_RAM_END_4S\n"));
-    MicroSecondDelay (4000000);
-  }
   return Status;
 }

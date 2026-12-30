@@ -64,7 +64,9 @@
 
 [Components.common]
 !if $(SHENG_DISPLAY_PROBE) == TRUE
-  $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/PostClockProbe.inf
+  $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/PostSpmiProbe.inf
+  $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/PostUfsProbe.inf
+  $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/PostChargerProbe.inf
 !endif
   AndromedaPkg/Driver/SimpleFbDxe/SimpleFbDxe.inf
   AndromedaPkg/Driver/RamPartitionDxe/RamPartitionDxe.inf

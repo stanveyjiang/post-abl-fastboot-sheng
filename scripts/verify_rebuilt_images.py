@@ -445,9 +445,7 @@ def verify_universal_core(
     assert b"SHENG_PRE_DXE_DELAY_7S" not in pei_pe, "Unexpected v4 PrePi delay"
     assert b"SHENG_SIMPLEFB_ENTRY_7S" not in fb_pe, "Unexpected v5 Stall checkpoint"
     assert b"SHENG_RAM_ENTRY_4S" not in ram_pe, "Unexpected v6 RAM delay"
-    assert (b"SHENG_RAM_END_4S" in ram_pe) == sheng_display_probe, (
-        f"{img_path.name}: incorrect RamPartitionDxe timing probe mode"
-    )
+    assert b"SHENG_RAM_END_4S" not in ram_pe, "Unexpected v8 RAM delay"
     assert b"SHENG_SIMPLEFB_TIMER_7S" not in fb_pe, "Unexpected v6 display delay"
     assert (marker in ll_pe) == sheng_display_probe, f"{img_path.name}: incorrect probe mode"
     if sheng_display_probe:
@@ -1345,14 +1343,15 @@ def inspect_target_image(img_path: Path, cfg: dict, sheng_display_probe: bool = 
         str(uuid.UUID(bytes_le=apriori_raw[i : i + 16])).lower()
         for i in range(0, len(apriori_raw), 16)
     ]
-    checkpoint = "4a0fcfb1-5417-496c-adac-105ca4301138"
-    assert (checkpoint in inner_by_guid) == sheng_display_probe, "Incorrect checkpoint packaging"
-    assert apriori_guids.count(checkpoint) == int(sheng_display_probe), "Incorrect checkpoint count"
-    if sheng_display_probe:
-        assert b"SHENG_POST_CLOCK_7S" in get_pe_by_guid(checkpoint)
-        assert apriori_guids.index(checkpoint) - 1 == apriori_guids.index(
-            "4db5dea6-5302-4d1a-8a82-677a683b0d29"
-        ), "Expected checkpoint immediately after ClockDxe"
+    assert "4a0fcfb1-5417-496c-adac-105ca4301138" not in inner_by_guid, "Stale clock checkpoint"
+    for name, checkpoint, driver, anchor in SHENG_CHECKPOINTS:
+        assert (checkpoint in inner_by_guid) == sheng_display_probe, f"Incorrect packaging: {name}"
+        assert apriori_guids.count(checkpoint) == int(sheng_display_probe), f"Incorrect count: {name}"
+        if sheng_display_probe:
+            assert b"SHENG_DXE_CHECKPOINT_4S" in get_pe_by_guid(checkpoint)
+            assert apriori_guids.index(checkpoint) == apriori_guids.index(anchor) + 1, (
+                f"Expected {name} immediately after {driver}"
+            )
     for om_guid in omitted:
         assert om_guid not in apriori_guids, (
             f"{img_path.name}: omitted DXE ({om_guid}) must not appear in APRIORI"
@@ -2065,6 +2064,13 @@ def verify_declarative_extract_profile(cfg: dict, product_out: Path) -> dict:
     }
 
 
+SHENG_CHECKPOINTS = (
+    ("PostSpmiProbe", "733438ba-10f6-4355-8b00-abecae4e3597", "SPMIDxe", "2a7b4bef-80cd-49e1-b473-374ba4d673fc"),
+    ("PostUfsProbe", "11d755a9-bdd1-496c-bb81-845b09921236", "UFSDxe", "0d35cd8e-97ea-4f9a-96af-0f0d89f76567"),
+    ("PostChargerProbe", "5988f617-7876-445d-bd31-590b8e4e2b6c", "QcomChargerDxeLA", "4bce7f36-428e-4393-99e3-7e0844404dba"),
+)
+
+
 def verify_sheng_apriori(dev: Path) -> dict:
     """Check direct FvMain references, not runtime dispatch or DEPEX."""
     def lines(path: Path) -> list[str]:
@@ -2077,13 +2083,17 @@ def verify_sheng_apriori(dev: Path) -> dict:
         assert main.count(include) == 1, f"Expected one FvMain include: {name}"
 
     apriori = [line for line in lines(dev / "APRIORI.inc") if line]
-    probe = "INF $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/PostClockProbe.inf"
-    for block in (main, apriori):
-        pos = block.index(probe)
-        assert block[pos - 1:pos + 2] == ["!if $(SHENG_DISPLAY_PROBE) == TRUE", probe, "!endif"]
-        if block is apriori:
-            assert block[pos - 2].endswith("/ClockDxe/ClockDxe.inf")
-        del block[pos - 1:pos + 2]
+    probes = [f"INF $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/{name}.inf"
+              for name, _, _, _ in SHENG_CHECKPOINTS]
+    guard = "!if $(SHENG_DISPLAY_PROBE) == TRUE"
+    pos = main.index(probes[0])
+    assert main[pos - 1:pos + len(probes) + 1] == [guard, *probes, "!endif"]
+    del main[pos - 1:pos + len(probes) + 1]
+    for probe, (_, _, driver, _) in zip(probes, SHENG_CHECKPOINTS):
+        pos = apriori.index(probe)
+        assert apriori[pos - 1:pos + 2] == [guard, probe, "!endif"]
+        assert apriori[pos - 2].endswith(f"/{driver}/{driver}.inf")
+        del apriori[pos - 1:pos + 2]
     assert apriori[0] == "APRIORI DXE {" and apriori[-1] == "}", "Invalid APRIORI DXE block"
     modules = []
     for line in apriori[1:-1]:

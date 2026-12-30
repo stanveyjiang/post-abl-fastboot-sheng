@@ -1,0 +1,21 @@
+[Defines]
+  INF_VERSION = 0x00010005
+  BASE_NAME = PostSpmiProbe
+  FILE_GUID = 733438ba-10f6-4355-8b00-abecae4e3597
+  MODULE_TYPE = DXE_DRIVER
+  VERSION_STRING = 1.0
+  ENTRY_POINT = DxeCheckpointEntry
+
+[Sources]
+  DxeCheckpoint.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  TimerLib
+  DebugLib
+
+[Depex]
+  TRUE
