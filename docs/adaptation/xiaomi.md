@@ -159,7 +159,9 @@ python scripts/verify_rebuilt_images.py --device-spec sm8550/xiaomi-sheng --extr
 
 `EXTRACTION CHECKS PASSED` 仅表示本地提取缓存与档案、覆盖层静态检查通过。此阶段没有验证成品镜像、运行时依赖或实际调度顺序。
 
-### GitHub Actions 手动预检
+### GitHub Actions 预检
+
+推送到 `main` 且变更 sheng 的 Library 目录或预检工作流时，`compile-maps` 使用锁定上游头文件，将内存表和配置表编译成 AArch64 目标文件，不需要私有种子。这不包含 EDK2 链接或镜像打包。手动运行时还会执行以下种子检查。
 
 在上面的提取命令末尾加 `--export-seed output/seeds/sm8550-xiaomi-sheng.tar.xz`，将生成的未加密归档仅放在私有种子仓库的 Release 中。工作流固定校验该归档的 SHA-256，重新打包或更换基线后需核对并更新摘要。
 

@@ -1,13 +1,46 @@
 name: Sheng firmware preflight
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sheng-preflight.yml'
+      - 'src_overlay/Platforms/KailuaPkg/Device/xiaomi-sheng/Library/**'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  compile-maps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Project-Aloha/mu_aloha_platforms
+          ref: 14ef986c8dd29dd82ef3067a1ebaa9cdd02450c1
+          path: mu
+          persist-credentials: false
+      - name: Compile sheng platform maps for AArch64
+        run: |
+          set -euo pipefail
+          git -C mu submodule update --init --depth 1 MU_BASECORE
+          base=mu/MU_BASECORE
+          lib=src_overlay/Platforms/KailuaPkg/Device/xiaomi-sheng/Library
+          for name in PlatformMemoryMapLib PlatformConfigurationMapLib; do
+            clang --target=aarch64-none-elf -ffreestanding -fshort-wchar -Werror \
+              -I "$base/MdePkg/Include" -I "$base/MdePkg/Include/AArch64" \
+              -I "$base/ArmPkg/Include" -I mu/Platforms/AndromedaPkg/Include \
+              -c "$lib/$name/$name.c" -o "$RUNNER_TEMP/$name.o"
+            readelf -h "$RUNNER_TEMP/$name.o" | grep 'Machine:.*AArch64'
+          done
+
   verify:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
