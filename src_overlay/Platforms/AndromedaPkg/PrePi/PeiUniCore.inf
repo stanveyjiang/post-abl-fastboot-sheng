@@ -102,7 +102,6 @@
   gEmbeddedTokenSpaceGuid.PcdPrePiStackBase
   gEmbeddedTokenSpaceGuid.PcdPrePiStackSize
   gAndromedaPkgTokenSpaceGuid.PcdBootHwWdogGuard
-  gAndromedaPkgTokenSpaceGuid.PcdShengDisplayProbe
   gAndromedaPkgTokenSpaceGuid.PcdBootHwWdogTimeoutMs
   gAndromedaPkgTokenSpaceGuid.PcdPablEarlyVerboseScreenLog
 

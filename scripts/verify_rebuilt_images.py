@@ -442,8 +442,9 @@ def verify_universal_core(
     )
 
     marker = b"SHENG_DISPLAY_PROBE_ACTIVE"
-    assert (b"SHENG_PRE_DXE_DELAY_7S" in pei_pe) == sheng_display_probe, (
-        f"{img_path.name}: incorrect PrePi timing probe mode"
+    assert b"SHENG_PRE_DXE_DELAY_7S" not in pei_pe, "Unexpected v4 PrePi delay"
+    assert (b"SHENG_SIMPLEFB_ENTRY_7S" in fb_pe) == sheng_display_probe, (
+        f"{img_path.name}: incorrect SimpleFbDxe timing probe mode"
     )
     assert (marker in ll_pe) == sheng_display_probe, f"{img_path.name}: incorrect probe mode"
     if sheng_display_probe:

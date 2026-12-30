@@ -187,6 +187,12 @@ SimpleFbDxeInitialize(
   EFI_STATUS Status             = EFI_SUCCESS;
   EFI_HANDLE hUEFIDisplayHandle = NULL;
 
+  if (FixedPcdGetBool (PcdShengDisplayProbe)) {
+    // v5: move the timing checkpoint here, before touching display memory.
+    DEBUG ((DEBUG_WARN, "SHENG_SIMPLEFB_ENTRY_7S\n"));
+    gBS->Stall (7000000);
+  }
+
   /* Retrieve simple frame buffer from pre-SEC bootloader */
   DEBUG(
       (EFI_D_INFO,

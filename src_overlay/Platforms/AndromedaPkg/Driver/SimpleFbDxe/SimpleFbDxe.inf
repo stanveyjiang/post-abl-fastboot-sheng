@@ -36,6 +36,7 @@
   gEfiCpuArchProtocolGuid
 
 [FixedPcd]
+  gAndromedaPkgTokenSpaceGuid.PcdShengDisplayProbe
   gAndromedaPkgTokenSpaceGuid.PcdMipiFrameBufferWidth
   gAndromedaPkgTokenSpaceGuid.PcdMipiFrameBufferHeight
 
