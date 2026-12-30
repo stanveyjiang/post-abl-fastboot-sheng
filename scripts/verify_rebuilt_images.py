@@ -700,23 +700,12 @@ def verify_universal_core(
         b"WARNING: super state unhealthy (%a)\x00",
         b"Super Partition - UNHEALTHY (%a)\x00",
         b"Super Partition - healthy (%a, %u parts)\x00",
-        "logfs".encode("utf-16le"),
-        "FASTBOOT".encode("utf-16le"),
-        "INDEX.TXT".encode("utf-16le"),
-        "FBLOG%u.TXT".encode("utf-16le"),
-        b"=== PABL-FB MU_RING_LOG",
         b"init_boot\x00",
         "init_boot".encode("utf-16le"),
         b"Failed to load Bootconfig",
         b"DTBO size is too big: 0x%x\n",
         b"ramoops.mem_address=0x%llx",
         b"pabl_ramoops@%llx",
-        "KERNEL".encode("utf-16le"),
-        "KLOG%u.TXT".encode("utf-16le"),
-        "KPANIC.TXT".encode("utf-16le"),
-        "PREVLOG.TXT".encode("utf-16le"),
-        b"cmd-boot-start",
-        b"exit-bs",
         b"GPT entry not found on Lun:%d for partition %s, skipping\n",
         b"Error in GPT header, GUID is not match for %s!\n",
         b"update partition table (erase LUN data)\n",
@@ -949,6 +938,17 @@ def verify_universal_core(
     if abl_product:
         core_ll_strings.append(b"\x00" + abl_product.encode("ascii") + b"\x00")
 
+    log_files = [name.encode("utf-16le") for name in (
+        "INDEX.TXT", "FBLOG%u.TXT", "KLOG%u.TXT", "KPANIC.TXT", "PREVLOG.TXT",
+    )]
+    log_files.append(b"=== PABL-FB MU_RING_LOG")
+    if (cfg["soc"], cfg["device"]) == ("sm8550", "xiaomi-sheng"):
+        for marker in log_files:
+            assert marker not in ll_pe, f"{img_path.name}: sheng LogFs writer marker {marker!r}"
+    else:
+        core_ll_strings.extend(log_files)
+        core_ll_strings.extend(name.encode("utf-16le") for name in ("logfs", "FASTBOOT", "KERNEL"))
+        core_ll_strings.extend([b"cmd-boot-start", b"exit-bs"])
     for s in core_ll_strings:
         assert s in ll_pe, f"{img_path.name}: LinuxLoader missing Core string {s!r}"
 
@@ -2115,6 +2115,9 @@ def verify_extracted_device(cfg: dict, out_root: Path, variant: str) -> dict:
             assert (0xA7000000, 0x400000, "FD Reserved I") in regions, "Missing sheng XBLCore reservation"
             assert not re.search(r'^\s*\{\s*"Kernel Log"', source, re.M), "Review sheng log placement before enabling it"
             pcds = (dev / "PcdsFixedAtBuild.dsc.inc").read_text(encoding="utf-8")
+            assert re.findall(
+                r"^\s*gAndromedaPkgTokenSpaceGuid\.PcdPablLogFsWrites\s*\|\s*(\w+)", pcds, re.M
+            ) == ["FALSE"], "sheng requires LogFs writes disabled"
             resolution = []
             for axis in ("Width", "Height"):
                 values = re.findall(

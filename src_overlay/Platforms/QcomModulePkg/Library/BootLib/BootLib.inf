@@ -166,6 +166,7 @@
 	gQcomTokenSpaceGuid.EnableUpdateRankChannel
 	gQcomTokenSpaceGuid.EnableForceBootAlternateSlot
 	gAndromedaPkgTokenSpaceGuid.PcdABLProduct
+	gAndromedaPkgTokenSpaceGuid.PcdPablLogFsWrites
 	gAndromedaPkgTokenSpaceGuid.PcdSmbiosSystemModel
 	gAndromedaPkgTokenSpaceGuid.PcdBootHwWdogGuard
 	gAndromedaPkgTokenSpaceGuid.PcdBootHwWdogTimeoutMs

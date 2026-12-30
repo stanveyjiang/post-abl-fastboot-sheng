@@ -13,6 +13,7 @@
   gAndromedaPkgTokenSpaceGuid.PcdSmbiosBoardModel|"sheng"
 
   gAndromedaPkgTokenSpaceGuid.PcdABLProduct|"sheng"
+  gAndromedaPkgTokenSpaceGuid.PcdPablLogFsWrites|FALSE
   gAndromedaPkgTokenSpaceGuid.PcdBootHwWdogGuard|FALSE
   gQcomTokenSpaceGuid.PcdPablNoAvbSupported|FALSE
   gQcomTokenSpaceGuid.PcdOemReportWifiOnlyNoImei|TRUE

@@ -64,6 +64,7 @@
 
 #include "LinuxLoaderLib.h"
 #include "AutoGen.h"
+#include <Library/PcdLib.h>
 #include <Guid/FileInfo.h>
 #include <Guid/FileSystemInfo.h>
 #include <Library/ArmLib.h>
@@ -1072,6 +1073,7 @@ typedef struct {
   UINT8  Data[];
 } RAMOOPS_PERSISTENT_BUFFER;
 
+#if FixedPcdGetBool(PcdPablLogFsWrites)
 STATIC BOOLEAN mLogFsFlushing = FALSE;
 STATIC INT32   mLogFsBootSlot = -1;
 STATIC UINT32  mLogFsLastTotalWritten = 0;
@@ -1800,6 +1802,21 @@ Cleanup:
 
   return Status;
 }
+
+#else
+EFI_STATUS
+FlushMuRingLogToLogFs (IN CONST CHAR8 *StageTag OPTIONAL)
+{
+  (VOID)StageTag;
+  return EFI_UNSUPPORTED;
+}
+
+EFI_STATUS
+FlushPrevLogsToLogFs (VOID)
+{
+  return EFI_UNSUPPORTED;
+}
+#endif
 
 EFI_STATUS
 GetPablRamoopsRegion (
