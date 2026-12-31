@@ -161,16 +161,21 @@ ShengExceptionDelay (
       }
       *SpmiDataAbort = TRUE;
       Dfsc = (UINT32)(Esr & 0x3f);
-      if (((Dfsc >= 0x04) && (Dfsc <= 0x07)) || (Dfsc == 0x2c)) {
-        return 4;  // Translation fault, including level -1 when implemented.
+      // Split only the external abort class measured by v17. Never infer
+      // the direction of a table walk from the original access's WnR.
+      if ((Dfsc >= 0x14) && (Dfsc <= 0x17)) {
+        return 12;
       }
-      if ((Dfsc >= 0x08) && (Dfsc <= 0x0f)) {
-        return 8;  // Access flag or permission fault.
+      if (Dfsc != 0x10) {
+        return 0;
       }
-      if ((Dfsc == 0x10) || ((Dfsc >= 0x14) && (Dfsc <= 0x17))) {
-        return 12; // Synchronous external abort, including table walks.
+      if ((Esr & BIT7) != 0) { // S1PTW: stage 2 fault on a stage 1 walk.
+        return 12;
       }
-      return 0;
+      if ((Esr & BIT8) != 0) { // CM: do not classify maintenance as a store.
+        return 0;
+      }
+      return ((Esr & BIT6) != 0) ? 8 : 4; // WnR, independent of FAR validity.
     }
   }
 
@@ -519,11 +524,13 @@ DefaultExceptionHandler (
 
   if (FixedPcdGetBool (PcdShengDisplayProbe)) {
     ProbeDelay = ShengExceptionDelay (ExceptionType, Regs->ESR, ExceptionFilePath, &SpmiDataAbort);
-    ExcPrint ("\n[EXC] SHENG_V17_DFSC_CLASS delay=%u ELR=0x%016lx ESR=0x%08lx FAR=0x%016lx\n",
+    ExcPrint ("\n[EXC] SHENG_V18_SEA_CLASS delay=%u ELR=0x%016lx ESR=0x%08lx FAR=0x%016lx\n",
               ProbeDelay, Regs->ELR, Regs->ESR, Regs->FAR);
     if (SpmiDataAbort) {
-      ExcPrint ("[EXC] SPMIDxe RVA=0x%lx DFSC=0x%02x\n",
-                Regs->ELR - ExceptionImageBase, (UINT32)(Regs->ESR & 0x3f));
+      ExcPrint ("[EXC] SPMIDxe RVA=0x%lx DFSC=0x%02x WnR=%u S1PTW=%u CM=%u FnV=%u\n",
+                Regs->ELR - ExceptionImageBase, (UINT32)(Regs->ESR & 0x3f),
+                (UINT32)((Regs->ESR >> 6) & 1), (UINT32)((Regs->ESR >> 7) & 1),
+                (UINT32)((Regs->ESR >> 8) & 1), (UINT32)((Regs->ESR >> 10) & 1));
     }
     if (ProbeDelay != 0) {
       HoldBeforeWarmReset (ProbeDelay);
