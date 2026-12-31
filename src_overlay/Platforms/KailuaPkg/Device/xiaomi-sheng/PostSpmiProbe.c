@@ -16,7 +16,7 @@ DxeCheckpointEntry (IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *SystemTable)
     DelaySeconds = 12;
   }
 
-  DEBUG ((DEBUG_WARN, "SHENG_V11_PostSpmiProbe LocateProtocol=%r delay=%u s\n",
+  DEBUG ((DEBUG_WARN, "SHENG_V12_PostSpmiProbe LocateProtocol=%r delay=%u s\n",
           Status, (UINT32)DelaySeconds));
   MicroSecondDelay (DelaySeconds * 1000000);
   return EFI_SUCCESS;

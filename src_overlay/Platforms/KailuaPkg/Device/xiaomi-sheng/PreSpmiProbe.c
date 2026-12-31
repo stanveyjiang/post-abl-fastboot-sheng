@@ -6,7 +6,6 @@ DxeCheckpointEntry (IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *SystemTable)
   EFI_STATUS Status;
 
   Status = QuerySpmiPresence (SystemTable);
-  DEBUG ((DEBUG_WARN, "SHENG_V11_PreSpmiProbe LocateProtocol=%r\n", Status));
-  MicroSecondDelay (4000000);
+  DEBUG ((DEBUG_WARN, "SHENG_V12_PreSpmiProbe LocateProtocol=%r\n", Status));
   return EFI_SUCCESS;
 }

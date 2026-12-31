@@ -1353,7 +1353,12 @@ def inspect_target_image(img_path: Path, cfg: dict, sheng_display_probe: bool = 
         assert apriori_guids.count(checkpoint) == int(sheng_display_probe), f"Incorrect count: {name}"
         if sheng_display_probe:
             pe = get_pe_by_guid(checkpoint)
-            assert f"SHENG_V11_{name}".encode() in pe, f"Missing v11 marker: {name}"
+            assert f"SHENG_V12_{name}".encode() in pe, f"Missing v12 marker: {name}"
+            if name == "PostScmProbe":
+                assert b"SHENG_V12_CONTROL_LOAD_4S" in pe and b"SHENG_V12_SPMI_LOAD_6S" in pe
+                for file_guid in ("5988f617-7876-445d-bd31-590b8e4e2b6c", "2a7b4bef-80cd-49e1-b473-374ba4d673fc",
+                                  "733438ba-10f6-4355-8b00-abecae4e3597"):
+                    assert uuid.UUID(file_guid).bytes_le in pe, f"Missing observed FV file: {file_guid}"
             assert b"SHENG_DXE_CHECKPOINT_4S" not in pe, f"Stale v10 probe: {name}"
             if name in ("PreSpmiProbe", "PostSpmiProbe"):
                 assert SHENG_SPMI_PROTOCOL.bytes_le in pe, f"Missing SPMI GUID: {name}"
@@ -2155,8 +2160,8 @@ def verify_extracted_device(cfg: dict, out_root: Path, variant: str) -> dict:
             assert re.search(rf"(?mi)^\s*FILE_GUID\s*=\s*{guid}\s*$", inf), name
             source = "DxeCheckpoint.c" if name == "PostScmProbe" else f"{name}.c"
             assert source in inf.split("[Sources]")[1].split("[")[0].split(), name
-            assert f"SHENG_V11_{name}" in (dev / source).read_text(encoding="utf-8"), name
-        report["sheng_probe_sources"] = "v11"
+            assert f"SHENG_V12_{name}" in (dev / source).read_text(encoding="utf-8"), name
+        report["sheng_probe_sources"] = "v12"
     if cfg.get("extraction_only"):
         source = (dev / "Library/PlatformMemoryMapLib/PlatformMemoryMapLib.c").read_text(encoding="utf-8")
         regions = sorted(
