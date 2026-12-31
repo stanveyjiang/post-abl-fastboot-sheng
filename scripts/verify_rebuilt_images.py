@@ -419,9 +419,13 @@ def verify_universal_core(
         assert (b"[EXC] Holding 5s before warm reset" in pe) == (not sheng_display_probe), (
             f"{img_path.name}: {name} incorrect exception reset hold"
         )
-        assert (b"[EXC] SHENG_V15_NO_RESET_HOLD" in pe) == sheng_display_probe, (
+        assert (b"[EXC] SHENG_V16_IMAGE_CLASS" in pe) == sheng_display_probe, (
             f"{img_path.name}: {name} incorrect sheng exception probe marker"
         )
+        if sheng_display_probe:
+            assert uuid.UUID("2a7b4bef-80cd-49e1-b473-374ba4d673fc").bytes_le in pe, (
+                f"{img_path.name}: {name} missing SPMIDxe exception classifier GUID"
+            )
     assert b"Recursive exception occurred while dumping the CPU state" not in cpudxe_pe, (
         f"{img_path.name}: ArmCpuDxe still contains legacy MemoryProtectionExceptionHandler string"
     )

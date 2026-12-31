@@ -21,6 +21,7 @@
   @param  FaultAddress         Address to find PE/COFF image for.
   @param  ImageBase            Return load address of found image
   @param  PeCoffSizeOfHeaders  Return the size of the PE/COFF header for the image that was found
+  @param  FilePath            Optional borrowed path for the matching loaded image, even without a PDB.
 
   @retval NULL                 FaultAddress not in a loaded PE/COFF image.
   @retval                      Path and file name of PE/COFF image.
@@ -30,14 +31,20 @@ CHAR8 *
 GetImageName (
   IN  UINTN  FaultAddress,
   OUT UINTN  *ImageBase,
-  OUT UINTN  *PeCoffSizeOfHeaders
+  OUT UINTN  *PeCoffSizeOfHeaders,
+  OUT CONST EFI_DEVICE_PATH_PROTOCOL **FilePath OPTIONAL
   )
 {
   EFI_STATUS                         Status;
   EFI_DEBUG_IMAGE_INFO_TABLE_HEADER  *DebugTableHeader;
   EFI_DEBUG_IMAGE_INFO               *DebugTable;
   UINTN                              Entry;
-  CHAR8                              *Address;
+  EFI_LOADED_IMAGE_PROTOCOL          *LoadedImage;
+  UINTN                              Base;
+
+  if (FilePath != NULL) {
+    *FilePath = NULL;
+  }
 
   Status = EfiGetSystemConfigurationTable (&gEfiDebugImageInfoTableGuid, (VOID **)&DebugTableHeader);
   if (EFI_ERROR (Status)) {
@@ -49,18 +56,20 @@ GetImageName (
     return NULL;
   }
 
-  Address = (CHAR8 *)(UINTN)FaultAddress;
   for (Entry = 0; Entry < DebugTableHeader->TableSize; Entry++, DebugTable++) {
     if (DebugTable->NormalImage != NULL) {
       if ((DebugTable->NormalImage->ImageInfoType == EFI_DEBUG_IMAGE_INFO_TYPE_NORMAL) &&
           (DebugTable->NormalImage->LoadedImageProtocolInstance != NULL))
       {
-        if ((Address >= (CHAR8 *)DebugTable->NormalImage->LoadedImageProtocolInstance->ImageBase) &&
-            (Address <= ((CHAR8 *)DebugTable->NormalImage->LoadedImageProtocolInstance->ImageBase + DebugTable->NormalImage->LoadedImageProtocolInstance->ImageSize)))
-        {
-          *ImageBase           = (UINTN)DebugTable->NormalImage->LoadedImageProtocolInstance->ImageBase;
-          *PeCoffSizeOfHeaders = PeCoffGetSizeOfHeaders ((VOID *)(UINTN)*ImageBase);
-          return PeCoffLoaderGetPdbPointer (DebugTable->NormalImage->LoadedImageProtocolInstance->ImageBase);
+        LoadedImage = DebugTable->NormalImage->LoadedImageProtocolInstance;
+        Base = (UINTN)LoadedImage->ImageBase;
+        if ((Base != 0) && (FaultAddress >= Base) && ((FaultAddress - Base) < LoadedImage->ImageSize)) {
+          *ImageBase = Base;
+          if ((FilePath != NULL) && ((DebugTableHeader->UpdateStatus & EFI_DEBUG_IMAGE_INFO_UPDATE_IN_PROGRESS) == 0)) {
+            *FilePath = LoadedImage->FilePath;
+          }
+          *PeCoffSizeOfHeaders = PeCoffGetSizeOfHeaders (LoadedImage->ImageBase);
+          return PeCoffLoaderGetPdbPointer (LoadedImage->ImageBase);
         }
       }
     }

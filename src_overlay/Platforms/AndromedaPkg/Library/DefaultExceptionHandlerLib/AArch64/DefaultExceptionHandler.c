@@ -13,6 +13,7 @@
 #include <Library/ArmGenericTimerCounterLib.h>
 #include <Library/ArmLib.h>
 #include <Library/BaseLib.h>
+#include <Library/BaseMemoryLib.h>
 #include <Library/DebugLib.h>
 #include <Library/PcdLib.h>
 #include <Library/PeCoffGetEntryPointLib.h>
@@ -27,6 +28,7 @@
 #include <Library/UefiRuntimeServicesTableLib.h>
 
 #include <Protocol/DebugSupport.h>
+#include <Protocol/DevicePath.h>
 
 #define EXC_PRINT_BUF_SIZE   256
 #define MAX_BACKTRACE_FRAMES 24
@@ -44,7 +46,8 @@ CHAR8 *
 GetImageName (
   IN  UINTN  FaultAddress,
   OUT UINTN  *ImageBase,
-  OUT UINTN  *PeCoffSizeOfHeaders
+  OUT UINTN  *PeCoffSizeOfHeaders,
+  OUT CONST EFI_DEVICE_PATH_PROTOCOL **FilePath OPTIONAL
   );
 
 STATIC
@@ -109,6 +112,55 @@ IsSafeRamPointer (
   }
 
   return FALSE;
+}
+
+STATIC
+UINT32
+ShengExceptionDelay (
+  IN EFI_EXCEPTION_TYPE              ExceptionType,
+  IN UINT64                          Esr,
+  IN CONST EFI_DEVICE_PATH_PROTOCOL  *Path
+  )
+{
+  STATIC CONST EFI_GUID Spmi = {
+    0x2a7b4bef, 0x80cd, 0x49e1, { 0xb4, 0x73, 0x37, 0x4b, 0xa4, 0xd6, 0x73, 0xfc }
+  };
+  CONST MEDIA_FW_VOL_FILEPATH_DEVICE_PATH *File;
+  UINTN Addr;
+  UINTN Skew;
+  UINTN Len;
+  UINTN Remaining;
+  UINT32 Ec;
+
+  if (ExceptionType != EXCEPT_AARCH64_SYNCHRONOUS_EXCEPTIONS) {
+    return 0;
+  }
+
+  // The matched path is borrowed. Bound the walk and validate every read
+  // against mapped cacheable RAM even when a node is not 8-byte aligned.
+  Addr = (UINTN)Path;
+  for (Remaining = 256; (Addr != 0) && (Remaining >= sizeof (*Path)); Remaining -= Len, Addr += Len) {
+    Skew = Addr & 7U;
+    if (!IsSafeRamPointer (Addr - Skew, Skew + sizeof (*Path))) {
+      return 0;
+    }
+    Path = (CONST EFI_DEVICE_PATH_PROTOCOL *)Addr;
+    Len = Path->Length[0] | ((UINTN)Path->Length[1] << 8);
+    if ((Path->Type == END_DEVICE_PATH_TYPE) || (Len < sizeof (*Path)) ||
+        (Len > Remaining) || !IsSafeRamPointer (Addr - Skew, Skew + Len)) {
+      return 0;
+    }
+    if ((Path->Type == MEDIA_DEVICE_PATH) && (Path->SubType == MEDIA_PIWG_FW_FILE_DP) && (Len == sizeof (*File))) {
+      File = (CONST MEDIA_FW_VOL_FILEPATH_DEVICE_PATH *)Path;
+      if (CompareMem (&File->FvFileName, &Spmi, sizeof (Spmi)) != 0) {
+        return 12;
+      }
+      Ec = (UINT32)((Esr >> 26) & 0x3f);
+      return ((Ec == 0x24) || (Ec == 0x25)) ? 4 : 8;
+    }
+  }
+
+  return 0;
 }
 
 STATIC
@@ -311,6 +363,8 @@ DefaultExceptionHandler (
   UINT64                      FpAddr;
   UINTN                       FrameIdx;
   INT32                       Offset;
+  CONST EFI_DEVICE_PATH_PROTOCOL *ExceptionFilePath = NULL;
+  UINT32                      ProbeDelay;
 
   ArmDisableInterrupts ();
   ArmDisableAsynchronousAbort ();
@@ -343,7 +397,8 @@ DefaultExceptionHandler (
 
   ExcPrint ("\n\n%a Exception at 0x%016lx\n", ExcName, Regs->ELR);
 
-  Pdb = GetImageName ((UINTN)Regs->ELR, &ImageBase, &PeCoffSizeOfHeader);
+  Pdb = GetImageName ((UINTN)Regs->ELR, &ImageBase, &PeCoffSizeOfHeader,
+                     FixedPcdGetBool (PcdShengDisplayProbe) ? &ExceptionFilePath : NULL);
   if (Pdb != NULL) {
     ExcPrint (
       "PC 0x%012lx (0x%012lx+0x%08x) [ 0] %a\n",
@@ -406,7 +461,7 @@ DefaultExceptionHandler (
 
     NextFp = ((CONST UINT64 *)(UINTN)FpAddr)[0];
     RetLr  = ((CONST UINT64 *)(UINTN)FpAddr)[1];
-    Pdb    = GetImageName ((UINTN)RetLr, &ImageBase, &PeCoffSizeOfHeader);
+    Pdb    = GetImageName ((UINTN)RetLr, &ImageBase, &PeCoffSizeOfHeader, NULL);
     if (Pdb != NULL) {
       ExcPrint (
         " [%2d] PC 0x%012lx (0x%012lx+0x%08x) %a\n",
@@ -444,9 +499,12 @@ DefaultExceptionHandler (
   }
 
   if (FixedPcdGetBool (PcdShengDisplayProbe)) {
-    // Differential probe: keep the existing dump and reset sequence, but
-    // remove the final 5-second hold to distinguish this exception path.
-    ExcPrint ("\n[EXC] SHENG_V15_NO_RESET_HOLD\n");
+    ProbeDelay = ShengExceptionDelay (ExceptionType, Regs->ESR, ExceptionFilePath);
+    ExcPrint ("\n[EXC] SHENG_V16_IMAGE_CLASS delay=%u ELR=0x%016lx ESR=0x%08lx\n",
+              ProbeDelay, Regs->ELR, Regs->ESR);
+    if (ProbeDelay != 0) {
+      HoldBeforeWarmReset (ProbeDelay);
+    }
   } else {
     ARM_MEMORY_REGION_DESCRIPTOR_EX  *MemMap = GetPlatformMemoryMap ();
     EFI_PHYSICAL_ADDRESS             LiveRingAddr = 0;
