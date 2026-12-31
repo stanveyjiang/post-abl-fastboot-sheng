@@ -2,7 +2,6 @@
 
 #include <Uefi.h>
 #include <Library/DebugLib.h>
-#include <Library/TimerLib.h>
 
 // Snapshot the protocol database only. Never call the returned interface.
 STATIC EFI_STATUS

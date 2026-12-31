@@ -7,7 +7,10 @@ from pathlib import Path
 
 IMAGE_SHA256 = "3cf8da95004c36cf741a65b00095e1396116cc4f01ef9b7afb5dea63f1d77580"
 
-HELPER = """STATIC UINTN
+HELPER = """// Non-NULL only during CoreExit following a normal SPMI return.
+STATIC LOADED_IMAGE_PRIVATE_DATA *mShengReturnedImage;
+
+STATIC UINTN
 ShengProbeImageKind (IN CONST EFI_DEVICE_PATH_PROTOCOL *Path)
 {
   STATIC CONST EFI_GUID Control = {
@@ -42,18 +45,43 @@ ShengProbeImageKind (IN CONST EFI_DEVICE_PATH_PROTOCOL *Path)
 ENTRY = "    Image->Status  = Image->EntryPoint (ImageHandle, Image->Info.SystemTable);"
 TRACE = """    UINTN ShengImageKind = ShengProbeImageKind (Image->Info.FilePath);
     if (ShengImageKind == 1) {
-      DEBUG ((DEBUG_WARN, "SHENG_V13_CONTROL_ENTRY_4S\\n"));
+      DEBUG ((DEBUG_WARN, "SHENG_V14_CONTROL_ENTRY_4S\\n"));
       CoreStall (4000000);
     } else if (ShengImageKind == 2) {
-      DEBUG ((DEBUG_WARN, "SHENG_V13_SPMI_CALL_6S\\n"));
+      DEBUG ((DEBUG_WARN, "SHENG_V14_SPMI_CALL_6S\\n"));
       CoreStall (6000000);
     }
 """ + ENTRY + """
     if (ShengImageKind == 2) {
-      DEBUG ((DEBUG_WARN, "SHENG_V13_SPMI_RETURN_8S: %r\\n", Image->Status));
+      DEBUG ((DEBUG_WARN, "SHENG_V14_SPMI_RETURN_8S: %r\\n", Image->Status));
       CoreStall (8000000);
+      mShengReturnedImage = Image;
     }
 """
+
+CALL_EXIT = "    CoreExit (ImageHandle, Image->Status, 0, NULL);"
+EXIT_JUMP = """  CoreRestoreTpl (OldTpl);
+  //
+  // return to StartImage
+  //
+  LongJump (Image->JumpContext, (UINTN)-1);"""
+TRACE_EXIT = """  BOOLEAN ShengDirectExit = FALSE;
+  if (Image == mShengReturnedImage) {
+    mShengReturnedImage = NULL;
+  } else if (ShengProbeImageKind (Image->Info.FilePath) == 2) {
+    ShengDirectExit = TRUE;
+  }
+  CoreRestoreTpl (OldTpl);
+  // CoreExit accepted the current, started image and handled ExitData.
+  // Stall after restoring the caller's TPL, before the nonlocal return.
+  if (ShengDirectExit) {
+    DEBUG ((DEBUG_WARN, "SHENG_V14_SPMI_DIRECT_EXIT_12S: %r\\n", Status));
+    CoreStall (12000000);
+  }
+  //
+  // return to StartImage
+  //
+  LongJump (Image->JumpContext, (UINTN)-1);"""
 
 
 def generate(source: bytes) -> str:
@@ -63,10 +91,14 @@ def generate(source: bytes) -> str:
     text = source.decode("utf-8")
     # Place the helper before the documented CoreStartImage definition.
     definition = "EFI_STATUS\nEFIAPI\nCoreStartImage ("
-    if text.count(definition) != 1 or text.count(ENTRY) != 1:
-        raise ValueError("DXE Core entry anchors changed")
+    if any(text.count(anchor) != 1 for anchor in (definition, ENTRY, CALL_EXIT, EXIT_JUMP)):
+        raise ValueError("DXE Core entry or exit anchors changed")
     comment = text.rindex("/**", 0, text.index(definition))
-    return (text[:comment] + HELPER + text[comment:]).replace(ENTRY, TRACE.rstrip("\n"))
+    text = text[:comment] + HELPER + text[comment:]
+    return (text.replace(ENTRY, TRACE.rstrip("\n"))
+            .replace(CALL_EXIT, CALL_EXIT + "\n    // CoreExit can return only on failure.\n"
+                     "    if (Image == mShengReturnedImage) {\n      mShengReturnedImage = NULL;\n    }")
+            .replace(EXIT_JUMP, TRACE_EXIT))
 
 
 if __name__ == "__main__":
