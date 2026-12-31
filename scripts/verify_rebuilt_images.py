@@ -1352,7 +1352,11 @@ def inspect_target_image(img_path: Path, cfg: dict, sheng_display_probe: bool = 
         assert (checkpoint in inner_by_guid) == sheng_display_probe, f"Incorrect packaging: {name}"
         assert apriori_guids.count(checkpoint) == int(sheng_display_probe), f"Incorrect count: {name}"
         if sheng_display_probe:
-            assert b"SHENG_DXE_CHECKPOINT_4S" in get_pe_by_guid(checkpoint)
+            pe = get_pe_by_guid(checkpoint)
+            assert f"SHENG_V11_{name}".encode() in pe, f"Missing v11 marker: {name}"
+            assert b"SHENG_DXE_CHECKPOINT_4S" not in pe, f"Stale v10 probe: {name}"
+            if name in ("PreSpmiProbe", "PostSpmiProbe"):
+                assert SHENG_SPMI_PROTOCOL.bytes_le in pe, f"Missing SPMI GUID: {name}"
             assert apriori_guids.index(checkpoint) == apriori_guids.index(anchor) + 1, (
                 f"Expected {name} immediately after {driver}"
             )
@@ -2068,6 +2072,7 @@ def verify_declarative_extract_profile(cfg: dict, product_out: Path) -> dict:
     }
 
 
+SHENG_SPMI_PROTOCOL = uuid.UUID("fa5f306b-f47d-4ac4-a47d-882f8204ec30")
 SHENG_CHECKPOINTS = (
     ("PostSpmiProbe", "733438ba-10f6-4355-8b00-abecae4e3597", "SPMIDxe", "2a7b4bef-80cd-49e1-b473-374ba4d673fc"),
     ("PostScmProbe", "11d755a9-bdd1-496c-bb81-845b09921236", "ScmDxeCompat", "d8f91ddc-87c8-42a2-963e-8dd24a9f1fb5"),
@@ -2143,6 +2148,15 @@ def verify_extracted_device(cfg: dict, out_root: Path, variant: str) -> dict:
     dev = ROOT / "src_overlay" / "Platforms" / cfg["package"] / "Device" / cfg["device"]
     if (cfg["soc"], cfg["device"]) == ("sm8550", "xiaomi-sheng"):
         report["apriori"] = verify_sheng_apriori(dev)
+        spmi = cache / "Binaries/QcomPkg/Drivers/SPMIDxe/SPMIDxe.efi"
+        assert SHENG_SPMI_PROTOCOL.bytes_le in spmi.read_bytes(), "Stock SPMI protocol GUID mismatch"
+        for name, guid, _, _ in SHENG_CHECKPOINTS:
+            inf = (dev / f"{name}.inf").read_text(encoding="utf-8")
+            assert re.search(rf"(?mi)^\s*FILE_GUID\s*=\s*{guid}\s*$", inf), name
+            source = "DxeCheckpoint.c" if name == "PostScmProbe" else f"{name}.c"
+            assert source in inf.split("[Sources]")[1].split("[")[0].split(), name
+            assert f"SHENG_V11_{name}" in (dev / source).read_text(encoding="utf-8"), name
+        report["sheng_probe_sources"] = "v11"
     if cfg.get("extraction_only"):
         source = (dev / "Library/PlatformMemoryMapLib/PlatformMemoryMapLib.c").read_text(encoding="utf-8")
         regions = sorted(

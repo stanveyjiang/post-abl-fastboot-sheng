@@ -14,7 +14,6 @@
 
 [LibraryClasses]
   UefiDriverEntryPoint
-  TimerLib
   DebugLib
 
 [Depex]
