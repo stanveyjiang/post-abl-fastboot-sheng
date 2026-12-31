@@ -277,6 +277,8 @@ v13 实测为 17 / 20 秒，无白闪、彩条或文字，正常进入 Android�
 
 以 v13 的 17 / 20 秒为参考，约 25 / 28 秒与正常返回相符，约 29 / 32 秒与有效主动 Exit() 相符；仍在 17 / 20 秒附近，表示未观测到两种退出等待。计时不能排除无效 Exit()、进入驱动前异常、驱动卡住或固定复位；结果变化也可能来自后续驱动。优先保留录像和可见日志，仅临时启动。
 
+v14 实测仍为 17 / 20 秒，未观测到正常返回或有效主动 Exit 的额外等待。随后对当前 sheng（OS4.0.4.0.XNXCNXM，A 槽）做 Android 侧只读排查：`ro.boot.bootreason`、`sys.boot.reason`、`sys.boot.reason.last` 均为 `bootloader`；使用设备现有 su 读取时，pstore 为空，内核 PMIC PON 历史的末尾有多组 `Reset Trigger: PS_HOLD` / `Reset Type: HARD_RESET`。未找到能与本次探针一一对应的记录或 watchdog bark/bite 触发证据。`wdog bark_time 20000` 只是本次 Android 内核初始化时打印的配置值，不能解释探针约 20 秒出现 Logo。未重启设备或写入分区。
+
 ## 硬件与固件基线对比
 
 | 项目 | Xiaomi 15 Pro（`haotian` / `O2`） | Xiaomi 15（`dada` / `O3`） |
