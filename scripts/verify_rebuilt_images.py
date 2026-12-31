@@ -1300,6 +1300,8 @@ def inspect_target_image(img_path: Path, cfg: dict, sheng_display_probe: bool = 
     pei_pe = get_pei_pe()
     cpudxe_pe = get_pe_by_guid("b8d9777e-d72a-451f-9bdb-bafb52a68415")
     dxe_pe = get_pe("DxeCore")
+    for marker in (b"SHENG_V13_CONTROL_ENTRY_4S", b"SHENG_V13_SPMI_CALL_6S", b"SHENG_V13_SPMI_RETURN_8S"):
+        assert (marker in dxe_pe) == sheng_display_probe, f"Incorrect DXE Core trace packaging: {marker!r}"
 
     verify_universal_core(
         img_path, cfg, pei_pe, fb_pe, ram_pe, smbios_pe, ll_pe, cpudxe_pe, dxe_pe, sheng_display_probe
@@ -1353,12 +1355,7 @@ def inspect_target_image(img_path: Path, cfg: dict, sheng_display_probe: bool = 
         assert apriori_guids.count(checkpoint) == int(sheng_display_probe), f"Incorrect count: {name}"
         if sheng_display_probe:
             pe = get_pe_by_guid(checkpoint)
-            assert f"SHENG_V12_{name}".encode() in pe, f"Missing v12 marker: {name}"
-            if name == "PostScmProbe":
-                assert b"SHENG_V12_CONTROL_LOAD_4S" in pe and b"SHENG_V12_SPMI_LOAD_6S" in pe
-                for file_guid in ("5988f617-7876-445d-bd31-590b8e4e2b6c", "2a7b4bef-80cd-49e1-b473-374ba4d673fc",
-                                  "733438ba-10f6-4355-8b00-abecae4e3597"):
-                    assert uuid.UUID(file_guid).bytes_le in pe, f"Missing observed FV file: {file_guid}"
+            assert f"SHENG_V13_{name}".encode() in pe, f"Missing v13 marker: {name}"
             assert b"SHENG_DXE_CHECKPOINT_4S" not in pe, f"Stale v10 probe: {name}"
             if name in ("PreSpmiProbe", "PostSpmiProbe"):
                 assert SHENG_SPMI_PROTOCOL.bytes_le in pe, f"Missing SPMI GUID: {name}"
@@ -2160,8 +2157,8 @@ def verify_extracted_device(cfg: dict, out_root: Path, variant: str) -> dict:
             assert re.search(rf"(?mi)^\s*FILE_GUID\s*=\s*{guid}\s*$", inf), name
             source = "DxeCheckpoint.c" if name == "PostScmProbe" else f"{name}.c"
             assert source in inf.split("[Sources]")[1].split("[")[0].split(), name
-            assert f"SHENG_V12_{name}" in (dev / source).read_text(encoding="utf-8"), name
-        report["sheng_probe_sources"] = "v12"
+            assert f"SHENG_V13_{name}" in (dev / source).read_text(encoding="utf-8"), name
+        report["sheng_probe_sources"] = "v13"
     if cfg.get("extraction_only"):
         source = (dev / "Library/PlatformMemoryMapLib/PlatformMemoryMapLib.c").read_text(encoding="utf-8")
         regions = sorted(

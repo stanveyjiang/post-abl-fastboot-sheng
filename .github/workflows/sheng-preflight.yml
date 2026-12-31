@@ -10,6 +10,7 @@ on:
       - 'src_overlay/Platforms/QcomModulePkg/Application/LinuxLoader/**'
       - 'src_overlay/Platforms/QcomModulePkg/Library/BootLib/LinuxLoaderLib.c'
       - 'scripts/build_device.sh'
+      - 'scripts/gen_sheng_dxe_trace.py'
       - 'scripts/verify_rebuilt_images.py'
       - 'config/devices/sm8550/xiaomi-sheng.json'
   workflow_dispatch:

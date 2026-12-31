@@ -503,7 +503,27 @@ PLATFORM_ARGS=()
 if [ "${#PROFILE_ARGS[@]}" -gt 0 ]; then
     PLATFORM_ARGS+=("BLD_*_SHENG_DISPLAY_PROBE=${SHENG_DISPLAY_PROBE}")
 fi
-python3 "${CFG_PLATFORM_BUILD}" "TARGET=${BUILD_TARGET}" "TARGET_DEVICE=${TARGET_DEVICE}" "${PLATFORM_ARGS[@]}"
+BUILD_COMMAND=(python3 "${CFG_PLATFORM_BUILD}" "TARGET=${BUILD_TARGET}" "TARGET_DEVICE=${TARGET_DEVICE}" "${PLATFORM_ARGS[@]}")
+(
+    # The probe temporarily substitutes one generated TU in the shared checkout.
+    flock -x 9
+    IMAGE_SOURCE="MU_BASECORE/MdeModulePkg/Core/Dxe/Image/Image.c"
+    BACKUP="${IMAGE_SOURCE}.sheng-stock"
+    if [ -e "${BACKUP}" ]; then
+        echo "ERROR: Previous sheng probe build left ${BACKUP}; restore the stock source before building." >&2
+        exit 1
+    fi
+    if [ "${SHENG_DISPLAY_PROBE}" = TRUE ]; then
+        GENERATED="$(mktemp "${IMAGE_SOURCE}.sheng.XXXXXXXX")"
+        trap 'if [ -e "$BACKUP" ]; then mv -f -- "$BACKUP" "$IMAGE_SOURCE" || exit 1; fi; rm -f -- "$GENERATED"' EXIT
+        trap 'exit 130' INT
+        trap 'exit 143' TERM
+        python3 "${SCRIPT_DIR}/gen_sheng_dxe_trace.py" "${IMAGE_SOURCE}" "${GENERATED}"
+        ln -- "${IMAGE_SOURCE}" "${BACKUP}"
+        mv -f -- "${GENERATED}" "${IMAGE_SOURCE}"
+    fi
+    "${BUILD_COMMAND[@]}"
+) 9>"${WORK_DIR}/.dxe-source-build.lock"
 mkdir -p "Build/${CFG_PACKAGE}"
 printf '%s\n' "${TARGET_DEVICE}" > "${LAST_DEV_FILE}"
 

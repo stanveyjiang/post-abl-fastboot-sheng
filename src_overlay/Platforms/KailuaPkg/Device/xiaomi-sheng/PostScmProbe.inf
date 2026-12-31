@@ -15,12 +15,6 @@
 [LibraryClasses]
   UefiDriverEntryPoint
   DebugLib
-  BaseMemoryLib
-  DevicePathLib
-  TimerLib
-
-[Protocols]
-  gEfiLoadedImageProtocolGuid
 
 [Depex]
   TRUE
