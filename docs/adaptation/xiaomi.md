@@ -279,6 +279,12 @@ v13 实测为 17 / 20 秒，无白闪、彩条或文字，正常进入 Android�
 
 v14 实测仍为 17 / 20 秒，未观测到正常返回或有效主动 Exit 的额外等待。随后对当前 sheng（OS4.0.4.0.XNXCNXM，A 槽）做 Android 侧只读排查：`ro.boot.bootreason`、`sys.boot.reason`、`sys.boot.reason.last` 均为 `bootloader`；使用设备现有 su 读取时，pstore 为空，内核 PMIC PON 历史的末尾有多组 `Reset Trigger: PS_HOLD` / `Reset Type: HARD_RESET`。未找到能与本次探针一一对应的记录或 watchdog bark/bite 触发证据。`wdog bark_time 20000` 只是本次 Android 内核初始化时打印的配置值，不能解释探针约 20 秒出现 Logo。未重启设备或写入分区。
 
+### sheng v15：检查是否经过默认异常处理器
+
+保持 v14 的 DXE Core、SPMIDxe 和调度顺序，唯一诊断变量是通过 `PcdShengDisplayProbe` 取消默认异常处理器在完成转储后、调用已有复位逻辑前的 5 秒等待。递归异常和无上下文的提前复位分支不变；普通版保留原来的等待。成品校验要求 DxeCore 和 ArmCpuDxe 中均只出现对应构建模式的标记。
+
+若 v14 确实通过这条完整异常转储路径复位，v15 预期由 17 / 20 秒提前至约 12 / 15 秒。若近似不变，只表示没有观测到这段等待，不能排除递归异常、转储过程中再次故障、其它异常处理器或硬件复位。即使提前也不能仅凭计时确认异常 PC 或指认具体驱动。仅临时启动，不写分区。
+
 ## 硬件与固件基线对比
 
 | 项目 | Xiaomi 15 Pro（`haotian` / `O2`） | Xiaomi 15（`dada` / `O3`） |

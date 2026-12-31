@@ -39,8 +39,12 @@
   UefiRuntimeServicesTableLib
   ArmLib
   ArmGenericTimerCounterLib
+  PcdLib
   ResetSystemLib
   PlatformMemoryMapLib
 
 [Guids]
   gEfiDebugImageInfoTableGuid
+
+[FixedPcd]
+  gAndromedaPkgTokenSpaceGuid.PcdShengDisplayProbe

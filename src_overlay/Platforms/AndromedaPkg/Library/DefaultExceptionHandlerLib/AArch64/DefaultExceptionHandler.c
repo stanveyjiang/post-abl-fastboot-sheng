@@ -14,6 +14,7 @@
 #include <Library/ArmLib.h>
 #include <Library/BaseLib.h>
 #include <Library/DebugLib.h>
+#include <Library/PcdLib.h>
 #include <Library/PeCoffGetEntryPointLib.h>
 #include <Library/PlatformMemoryMapLib.h>
 #include <Library/PrintLib.h>
@@ -442,7 +443,11 @@ DefaultExceptionHandler (
       );
   }
 
-  {
+  if (FixedPcdGetBool (PcdShengDisplayProbe)) {
+    // Differential probe: keep the existing dump and reset sequence, but
+    // remove the final 5-second hold to distinguish this exception path.
+    ExcPrint ("\n[EXC] SHENG_V15_NO_RESET_HOLD\n");
+  } else {
     ARM_MEMORY_REGION_DESCRIPTOR_EX  *MemMap = GetPlatformMemoryMap ();
     EFI_PHYSICAL_ADDRESS             LiveRingAddr = 0;
     if (MemMap != NULL) {
@@ -461,8 +466,8 @@ DefaultExceptionHandler (
     } else {
       ExcPrint ("\n[EXC] Holding 5s before warm reset...\n");
     }
+    HoldBeforeWarmReset (5U);
   }
-  HoldBeforeWarmReset (5U);
 
   TriggerControlledReset ();
 }

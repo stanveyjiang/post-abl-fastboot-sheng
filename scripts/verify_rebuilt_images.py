@@ -414,15 +414,13 @@ def verify_universal_core(
             f"{img_path.name}: SmBiosTableDxe missing token {tok!r}"
         )
 
-    for s in [
-        b"[EXC] Recursive exception suppressed",
-        b"[EXC] Holding 5s before warm reset",
-    ]:
-        assert s in cpudxe_pe, (
-            f"{img_path.name}: ArmCpuDxe missing hardened exception handler symbol {s!r}"
+    for name, pe in (("ArmCpuDxe", cpudxe_pe), ("DxeCore", dxe_pe)):
+        assert b"[EXC] Recursive exception suppressed" in pe, f"{img_path.name}: {name} missing recursion guard"
+        assert (b"[EXC] Holding 5s before warm reset" in pe) == (not sheng_display_probe), (
+            f"{img_path.name}: {name} incorrect exception reset hold"
         )
-        assert s in dxe_pe, (
-            f"{img_path.name}: DxeCore missing hardened exception handler symbol {s!r}"
+        assert (b"[EXC] SHENG_V15_NO_RESET_HOLD" in pe) == sheng_display_probe, (
+            f"{img_path.name}: {name} incorrect sheng exception probe marker"
         )
     assert b"Recursive exception occurred while dumping the CPU state" not in cpudxe_pe, (
         f"{img_path.name}: ArmCpuDxe still contains legacy MemoryProtectionExceptionHandler string"
