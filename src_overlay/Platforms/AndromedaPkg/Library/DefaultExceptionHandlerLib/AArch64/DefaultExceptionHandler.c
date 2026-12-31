@@ -119,7 +119,8 @@ UINT32
 ShengExceptionDelay (
   IN EFI_EXCEPTION_TYPE              ExceptionType,
   IN UINT64                          Esr,
-  IN CONST EFI_DEVICE_PATH_PROTOCOL  *Path
+  IN CONST EFI_DEVICE_PATH_PROTOCOL  *Path,
+  OUT BOOLEAN                        *SpmiDataAbort
   )
 {
   STATIC CONST EFI_GUID Spmi = {
@@ -131,8 +132,11 @@ ShengExceptionDelay (
   UINTN Len;
   UINTN Remaining;
   UINT32 Ec;
+  UINT32 Dfsc;
 
-  if (ExceptionType != EXCEPT_AARCH64_SYNCHRONOUS_EXCEPTIONS) {
+  *SpmiDataAbort = FALSE;
+  Ec = (UINT32)((Esr >> 26) & 0x3f);
+  if ((ExceptionType != EXCEPT_AARCH64_SYNCHRONOUS_EXCEPTIONS) || ((Ec != 0x24) && (Ec != 0x25))) {
     return 0;
   }
 
@@ -153,10 +157,20 @@ ShengExceptionDelay (
     if ((Path->Type == MEDIA_DEVICE_PATH) && (Path->SubType == MEDIA_PIWG_FW_FILE_DP) && (Len == sizeof (*File))) {
       File = (CONST MEDIA_FW_VOL_FILEPATH_DEVICE_PATH *)Path;
       if (CompareMem (&File->FvFileName, &Spmi, sizeof (Spmi)) != 0) {
-        return 12;
+        return 0;
       }
-      Ec = (UINT32)((Esr >> 26) & 0x3f);
-      return ((Ec == 0x24) || (Ec == 0x25)) ? 4 : 8;
+      *SpmiDataAbort = TRUE;
+      Dfsc = (UINT32)(Esr & 0x3f);
+      if (((Dfsc >= 0x04) && (Dfsc <= 0x07)) || (Dfsc == 0x2c)) {
+        return 4;  // Translation fault, including level -1 when implemented.
+      }
+      if ((Dfsc >= 0x08) && (Dfsc <= 0x0f)) {
+        return 8;  // Access flag or permission fault.
+      }
+      if ((Dfsc == 0x10) || ((Dfsc >= 0x14) && (Dfsc <= 0x17))) {
+        return 12; // Synchronous external abort, including table walks.
+      }
+      return 0;
     }
   }
 
@@ -364,7 +378,9 @@ DefaultExceptionHandler (
   UINTN                       FrameIdx;
   INT32                       Offset;
   CONST EFI_DEVICE_PATH_PROTOCOL *ExceptionFilePath = NULL;
+  UINTN                       ExceptionImageBase = 0;
   UINT32                      ProbeDelay;
+  BOOLEAN                     SpmiDataAbort;
 
   ArmDisableInterrupts ();
   ArmDisableAsynchronousAbort ();
@@ -399,6 +415,9 @@ DefaultExceptionHandler (
 
   Pdb = GetImageName ((UINTN)Regs->ELR, &ImageBase, &PeCoffSizeOfHeader,
                      FixedPcdGetBool (PcdShengDisplayProbe) ? &ExceptionFilePath : NULL);
+  if (ExceptionFilePath != NULL) {
+    ExceptionImageBase = ImageBase;
+  }
   if (Pdb != NULL) {
     ExcPrint (
       "PC 0x%012lx (0x%012lx+0x%08x) [ 0] %a\n",
@@ -499,9 +518,13 @@ DefaultExceptionHandler (
   }
 
   if (FixedPcdGetBool (PcdShengDisplayProbe)) {
-    ProbeDelay = ShengExceptionDelay (ExceptionType, Regs->ESR, ExceptionFilePath);
-    ExcPrint ("\n[EXC] SHENG_V16_IMAGE_CLASS delay=%u ELR=0x%016lx ESR=0x%08lx\n",
-              ProbeDelay, Regs->ELR, Regs->ESR);
+    ProbeDelay = ShengExceptionDelay (ExceptionType, Regs->ESR, ExceptionFilePath, &SpmiDataAbort);
+    ExcPrint ("\n[EXC] SHENG_V17_DFSC_CLASS delay=%u ELR=0x%016lx ESR=0x%08lx FAR=0x%016lx\n",
+              ProbeDelay, Regs->ELR, Regs->ESR, Regs->FAR);
+    if (SpmiDataAbort) {
+      ExcPrint ("[EXC] SPMIDxe RVA=0x%lx DFSC=0x%02x\n",
+                Regs->ELR - ExceptionImageBase, (UINT32)(Regs->ESR & 0x3f));
+    }
     if (ProbeDelay != 0) {
       HoldBeforeWarmReset (ProbeDelay);
     }

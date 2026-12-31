@@ -300,6 +300,21 @@ v15 实测只观测到首次 Logo 约 15 秒，未观测背光熄灭时刻。比
 
 以上是黑屏时的分类信号，不足以推断具体寄存器或访问原因。非 SPMIDxe 的 ELR 也可能在其调用的其它镜像中。原厂 SPMIDxe、v14 入口标记和复位流程不变；只作临时启动，不写分区。
 
+v16 实测约 16 秒背光熄灭、19 秒首次 Logo，执行临时启动后不久，屏幕偏上方短暂闪过条纹。Logo 时间与 SPMIDxe 内 Data Abort 的 4 秒档吻合；条纹不作为异常时刻或 GOP 已工作的证据。
+
+### sheng v17：细分 SPMIDxe Data Abort
+
+仍须同时满足同步异常、命中 SPMIDxe 的 ELR 和 Data Abort EC，才根据 ESR 的 DFSC 编码等待。保留原始 ELR、ESR、FAR 输出，并在确认匹配时输出 `SPMIDxe RVA`（ELR 减当时镜像加载基址）；不把 FAR 当作可读指针，也不默认它有效。其它镜像或异常类型不再编码等待。
+
+| 相对 v15 的额外等待 | 背光熄灭 / 首次 Logo（粗略） | DFSC 类别 |
+| ---: | ---: | --- |
+| 0 秒 | 12 / 15 秒 | 未归类或未观察到有效等待 |
+| 4 秒 | 16 / 19 秒 | Translation fault：0x04–0x07 或 0x2C |
+| 8 秒 | 20 / 23 秒 | Access flag / Permission fault：0x08–0x0F |
+| 12 秒 | 24 / 27 秒 | Synchronous external abort：0x10 或 0x14–0x17（含页表遍历） |
+
+计时无法给出指令偏移或确定故障地址。原厂控制器基址落在现有 AOSS 静态映射内，但这既不覆盖任意实际访问地址，也不证明运行时权限或总线状态可用。暂不改动内存映射、显示、原厂 SPMIDxe 或电源配置；仅作临时启动。
+
 ## 硬件与固件基线对比
 
 | 项目 | Xiaomi 15 Pro（`haotian` / `O2`） | Xiaomi 15（`dada` / `O3`） |

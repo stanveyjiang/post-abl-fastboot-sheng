@@ -419,10 +419,11 @@ def verify_universal_core(
         assert (b"[EXC] Holding 5s before warm reset" in pe) == (not sheng_display_probe), (
             f"{img_path.name}: {name} incorrect exception reset hold"
         )
-        assert (b"[EXC] SHENG_V16_IMAGE_CLASS" in pe) == sheng_display_probe, (
+        assert (b"[EXC] SHENG_V17_DFSC_CLASS" in pe) == sheng_display_probe, (
             f"{img_path.name}: {name} incorrect sheng exception probe marker"
         )
         if sheng_display_probe:
+            assert b"[EXC] SPMIDxe RVA=" in pe, f"{img_path.name}: {name} missing SPMIDxe RVA log"
             assert uuid.UUID("2a7b4bef-80cd-49e1-b473-374ba4d673fc").bytes_le in pe, (
                 f"{img_path.name}: {name} missing SPMIDxe exception classifier GUID"
             )
